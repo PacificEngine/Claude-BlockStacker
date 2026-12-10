@@ -21,6 +21,8 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - A spawned piece that overlaps existing blocks ends the game (top out).
 - A rotation that would collide tries a fixed list of kick offsets in order and uses the first one that fits. If none fits, the rotation does not happen.
 - A piece resting on the stack locks after 500 ms. A successful move or rotation restarts that timer, up to 15 resets per piece. After that, moves and rotations no longer restart the timer, so the piece locks when the current 500 ms runs out. Reaching a new lowest row restarts the timer without using up a reset.
+- Soft drop moves the piece down at 20× the current gravity, but never faster than 60 rows per second and never slower than gravity. It stays a controllable fast fall, not a second hard drop.
+- Rotating the O piece never moves it. Its four squares turn around the corners, so a bomb travels with its square.
 - Hard drop moves the piece straight down to its resting position and locks it immediately.
 - Hold swaps the current piece with the held piece, or with the next piece if nothing is held. Hold can be used once per piece until that piece locks.
 - The next queue shows 5 pieces.

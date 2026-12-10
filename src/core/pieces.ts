@@ -30,8 +30,14 @@ const BASE_SHAPES: Record<PieceType, Point[]> = {
   L: [cell(2, 0), cell(0, 1), cell(1, 1), cell(2, 1)],
 };
 
-const boxSize = (type: PieceType): number =>
-  type === 'I' || type === 'O' ? LARGE_BOX_SIZE : SMALL_BOX_SIZE;
+const O_PIVOT = cell(1.5, 0.5);
+
+const boxCenter = (size: number): Point => cell((size - 1) / 2, (size - 1) / 2);
+
+const pivotOf = (type: PieceType): Point => {
+  if (type === 'O') return O_PIVOT;
+  return boxCenter(type === 'I' ? LARGE_BOX_SIZE : SMALL_BOX_SIZE);
+};
 
 const NO_KICK: Point[] = [cell(0, 0)];
 
@@ -71,14 +77,14 @@ const kickOffsets = (type: PieceType, from: Rotation, to: Rotation): Point[] => 
   return table[`${from}>${to}`];
 };
 
-const rotateClockwise = (point: Point, size: number): Point =>
-  cell(size - 1 - point.y, point.x);
+const rotateClockwise = (point: Point, pivot: Point): Point =>
+  cell(pivot.x + pivot.y - point.y, pivot.y - pivot.x + point.x);
 
 export function shapeCells(type: PieceType, rotation: Rotation): Point[] {
-  const size = boxSize(type);
+  const pivot = pivotOf(type);
   let cells = BASE_SHAPES[type].map((c) => ({ ...c }));
   for (let turn = 0; turn < rotation; turn++) {
-    cells = cells.map((c) => rotateClockwise(c, size));
+    cells = cells.map((c) => rotateClockwise(c, pivot));
   }
   return cells;
 }

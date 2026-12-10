@@ -21,6 +21,19 @@ describe('pieces', () => {
     expect(cellsOf(r).every((c) => c.x < 10)).toBe(true);
   });
 
+  it('turns an O piece in place so it never drifts, carrying each square around the corners', () => {
+    const key = (c: Point) => `${c.x},${c.y}`;
+    let o = { ...spawnPiece('O', blocks4()), y: 10 };
+    const footprint = cellsOf(o).map(key).sort();
+    const firstSquares = [key(cellsOf(o)[0])];
+    for (let turn = 0; turn < 4; turn++) {
+      o = tryRotate(o, 1, wall)!;
+      expect(cellsOf(o).map(key).sort()).toEqual(footprint);
+      firstSquares.push(key(cellsOf(o)[0]));
+    }
+    expect(new Set(firstSquares).size).toBe(4);
+  });
+
   it('refuses the rotation when every kick is blocked', () => {
     expect(tryRotate({ ...spawnPiece('L', blocks4()), y: 10 }, 1, () => true)).toBeNull();
   });
