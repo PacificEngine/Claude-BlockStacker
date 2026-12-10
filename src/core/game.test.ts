@@ -97,7 +97,7 @@ describe('game', () => {
     press(game, 'right');
     play(game, 150);
     press(game, 'softDrop');
-    play(game, 100);
+    play(game, 600);
     expect(active(game)).toMatchObject({ x: 7, y: 12 });
   });
 
@@ -120,6 +120,14 @@ describe('game', () => {
     release(game, 'right');
     play(game, 160);
     expect(active(game).x).toBe(2);
+  });
+
+  it('soft drops at 20 times gravity so the fall stays controllable', () => {
+    const game = afterCountdown();
+    press(game, 'softDrop');
+    play(game, 525);
+    expect(active(game).y).toBe(1 + 10);
+    expect(game.state.score).toBe(10);
   });
 
   it('scores a hard drop at 2 per row and locks immediately', () => {

@@ -6,7 +6,7 @@ export type RepeatStep = 'shift' | 'slide';
 const TIME_EPSILON_MS = 1e-6;
 const LOCK_DELAY_MS = 500;
 const MAX_LOCK_RESETS = 15;
-const SOFT_DROP_GRAVITY_CAP_MS = 1000 / 30;
+const SOFT_DROP_FASTEST_MS = 1000 / 60;
 const SOFT_DROP_SPEEDUP = 20;
 
 export const isDue = (remainingMs: number): boolean => remainingMs <= TIME_EPSILON_MS;
@@ -159,6 +159,6 @@ export class Gravity {
   private intervalMs(level: number): number {
     const normal = gravityMs(level);
     if (!this.soft) return normal;
-    return Math.min(normal, SOFT_DROP_GRAVITY_CAP_MS) / SOFT_DROP_SPEEDUP;
+    return Math.min(normal, Math.max(normal / SOFT_DROP_SPEEDUP, SOFT_DROP_FASTEST_MS));
   }
 }
