@@ -1,4 +1,5 @@
 import { BombPlayfield, decorateBomb } from './bomb';
+import { ColorPlayfield, decorateColor } from './color';
 import { CellPlayfield } from '../playfield';
 import type { Playfield } from '../playfield';
 import { PIECE_TYPES } from '../types';
@@ -38,11 +39,19 @@ const BOMB: ModeRules = {
   decorate: decorateBomb,
 };
 
+const COLOR: ModeRules = {
+  ...MARATHON,
+  id: 'color',
+  createPlayfield: () => new ColorPlayfield(),
+  decorate: decorateColor,
+};
+
 const MODES: Partial<Record<ModeId, ModeRules>> = {
   marathon: MARATHON,
   sprint: SPRINT,
   ultra: ULTRA,
   bomb: BOMB,
+  color: COLOR,
 };
 
 export function modeRules(id: ModeId): ModeRules {
