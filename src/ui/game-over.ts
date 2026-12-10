@@ -19,8 +19,10 @@ export interface GameOverActions {
   menu(): void;
 }
 
+const isSprintTime = (state: GameState): boolean => state.mode === 'sprint' && state.finishReason === 'goal';
+
 function headline(state: GameState): HTMLElement {
-  const sprintTime = state.mode === 'sprint' && state.finishReason === 'goal';
+  const sprintTime = isSprintTime(state);
   const result = el('div', 'result');
   result.append(
     el('span', 'result-label', sprintTime ? 'Time' : 'Score'),
@@ -36,6 +38,7 @@ function stats(state: GameState): HTMLElement {
     ['Level', `${state.level}`],
     ['Time played', formatTime(state.elapsedMs)],
   ];
+  if (isSprintTime(state)) pairs.unshift(['Score', `${state.score}`]);
   for (const [label, value] of pairs) list.append(el('dt', '', label), el('dd', '', value));
   return list;
 }
