@@ -94,7 +94,7 @@ const paletteFor = (theme: Theme, mode: ModeId): string[] =>
 
 const pad2 = (value: number): string => (value < 10 ? `0${value}` : `${value}`);
 
-function formatTime(ms: number): string {
+export function formatTime(ms: number): string {
   const clamped = Math.max(0, ms);
   const totalSeconds = Math.floor(clamped / MS_PER_SECOND);
   const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
