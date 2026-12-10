@@ -26,7 +26,7 @@ const outOfBounds = (cell: Point): boolean =>
   cell.x < 0 || cell.x >= BOARD_WIDTH || cell.y < 0 || cell.y >= BOARD_HEIGHT;
 
 export class CellPlayfield implements Playfield {
-  constructor(private grid: Grid = createGrid()) {}
+  constructor(protected grid: Grid = createGrid()) {}
 
   collides(cells: Point[]): boolean {
     return cells.some((cell) => outOfBounds(cell) || this.grid[cell.y][cell.x] !== null);
