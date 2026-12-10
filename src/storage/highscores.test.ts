@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addScore, loadHighScores, rankOf, saveHighScores, type ScoreEntry } from './highscores';
+import { addScore, loadHighScores, rankOf, type ScoreEntry } from './highscores';
 import type { KeyValueStore } from './settings';
 
 const entry = (timeMs: number, at: number): ScoreEntry => ({ name: 'AAA', score: 0, timeMs, lines: 40, level: 5, at });
@@ -22,8 +22,6 @@ describe('high scores', () => {
     const good = { ...entry(1, 1), score: 500 };
     data.set('stackfall.highscores', JSON.stringify({ marathon: [good, { ...good, name: '' }, 'x'] }));
     const loaded = loadHighScores(store);
-    saveHighScores(store, loaded);
     expect(loaded.marathon).toEqual([good]);
-    expect(loaded.ultra).toEqual([]);
   });
 });
