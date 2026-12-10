@@ -19,7 +19,7 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - There are 7 piece shapes made of 4 squares each. The order is dealt from a shuffled bag of all 7 that refills when empty, so each run of 7 consecutive pieces from a bag boundary contains every shape exactly once.
 - A spawned piece that overlaps existing blocks ends the game (top out).
 - A rotation that would collide tries a fixed list of kick offsets in order and uses the first one that fits. If none fits, the rotation does not happen.
-- A piece resting on the stack locks after 500 ms. A successful move or rotation restarts that timer, up to 15 resets per piece. After that, it locks on the next gravity step while it is grounded.
+- A piece resting on the stack locks after 500 ms. A successful move or rotation restarts that timer, up to 15 resets per piece. After that, moves and rotations no longer restart the timer, so the piece locks when the current 500 ms runs out. Reaching a new lowest row restarts the timer without using up a reset.
 - Hard drop moves the piece straight down to its resting position and locks it immediately.
 - Hold swaps the current piece with the held piece, or with the next piece if nothing is held. Hold can be used once per piece until that piece locks.
 - The next queue shows 5 pieces.
@@ -88,6 +88,8 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - The game rules form a pure, deterministic core. Time (milliseconds per tick) and randomness (a seeded generator) are passed in, so identical inputs replay identically. The rules have no access to the DOM, audio, storage or the clock. The rendering, input, audio and storage shell reads the game state and sends actions in.
 - Simulation runs on a fixed timestep driven by `requestAnimationFrame`. Input collected during a frame is applied before that frame's simulation steps.
 - Targets current desktop Chrome, Safari and Firefox. Phone browsers come later.
+- Hosted on GitHub Pages from `git@github.com:PacificEngine/Claude-BlockStacker.git` at `https://pacificengine.github.io/Claude-BlockStacker/` (per the developer). A GitHub Actions workflow builds with yarn and deploys `dist/` on every push to `main`, and it can also be run manually. Pages must be set to "GitHub Actions" as its source in the repository settings. This is a manual, one-time step outside the code.
+- Trap: the site is served from the `/Claude-BlockStacker/` sub-path, not the domain root. Vite's `base` must be `/Claude-BlockStacker/` for production builds, and every asset URL must be relative to it. A root-relative path such as `/src/...` or `/favicon.svg` works under `yarn dev` but 404s on Pages. Renaming the repository changes this path.
 
 ## Resilience
 

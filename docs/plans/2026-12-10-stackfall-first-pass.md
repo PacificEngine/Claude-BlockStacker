@@ -293,6 +293,23 @@ export function gravityMs(level: number): number;
 - [ ] **Step 4:** Run → PASS.
 - [ ] **Step 5:** Commit `feat: add the game engine with tight controls and marathon rules`.
 
+### Task 16: GitHub Pages deployment (run right after Task 5)
+
+**Files:** Create `.github/workflows/deploy.yml`. Modify `vite.config.ts`, and `index.html` if needed. No unit test: this is build configuration. The workflow's own sub-path check (below) guards it in CI.
+
+**Interfaces:**
+- Produces `vite.config.ts` that exports a config with `base: '/Claude-BlockStacker/'` when `command === 'build'` and `'/'` otherwise (use `defineConfig(({ command }) => ...)`), keeping the existing vitest settings.
+- The workflow has `on: push: branches: [main]` plus `workflow_dispatch`. Its permissions are `contents: read`, `pages: write` and `id-token: write`, and its concurrency group is `pages`.
+  - The `build` job uses `actions/checkout@v4` and `actions/setup-node@v4` with `node-version: 22` and `cache: yarn`. It then runs `yarn install --frozen-lockfile`, `yarn test` and `yarn build`, followed by `actions/configure-pages@v5` and `actions/upload-pages-artifact@v3` with `path: dist`.
+  - The `deploy` job needs `build`, uses the `github-pages` environment, and runs `actions/deploy-pages@v4`.
+
+- The `build` job runs a step after `yarn build` that fails the run unless `dist/index.html` contains `/Claude-BlockStacker/assets/`: `grep -q '/Claude-BlockStacker/assets/' dist/index.html`.
+
+- [ ] **Step 1:** Run `yarn build` before the change. The check `grep -q '/Claude-BlockStacker/assets/' dist/index.html` fails (RED).
+- [ ] **Step 2:** Change `vite.config.ts`, and add the workflow.
+- [ ] **Step 3:** Run `yarn build && grep -q '/Claude-BlockStacker/assets/' dist/index.html` → it passes. `yarn test` still passes, and `yarn dev` still serves from `/`.
+- [ ] **Step 4:** Commit `ci: deploy the game to GitHub Pages`.
+
 ### Task 6: Sprint and Ultra goals
 
 **Files:** Modify `src/core/modes/index.ts`, `src/core/game.ts`. Test: add to `src/core/game.test.ts`.
