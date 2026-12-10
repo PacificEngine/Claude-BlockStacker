@@ -1,0 +1,19 @@
+{
+  "name": "stackfall",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "ts": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "jsdom": "^31.1.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
