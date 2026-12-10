@@ -24,7 +24,13 @@ const MARATHON: ModeRules = {
   backToBack: true,
 };
 
-const MODES: Partial<Record<ModeId, ModeRules>> = { marathon: MARATHON };
+const SPRINT_LINES = 40;
+const ULTRA_MS = 180000;
+
+const SPRINT: ModeRules = { ...MARATHON, id: 'sprint', goal: { kind: 'lines', lines: SPRINT_LINES } };
+const ULTRA: ModeRules = { ...MARATHON, id: 'ultra', goal: { kind: 'time', ms: ULTRA_MS } };
+
+const MODES: Partial<Record<ModeId, ModeRules>> = { marathon: MARATHON, sprint: SPRINT, ultra: ULTRA };
 
 export function modeRules(id: ModeId): ModeRules {
   const rules = MODES[id];

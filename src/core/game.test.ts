@@ -170,4 +170,34 @@ describe('game', () => {
     play(game, 1100);
     expect(active(game).y).toBe(1);
   });
+
+  it('finishes a sprint the moment the goal line clears', () => {
+    const grid = createGrid();
+    fill(grid, 21, [4, 5]);
+    const game = afterCountdown({
+      ...modeRules('sprint'),
+      goal: { kind: 'lines', lines: 1 },
+      createPlayfield: () => new CellPlayfield(grid),
+    });
+    tap(game, 'hardDrop');
+    expect(game.state.status).toBe('finished');
+    expect(game.state.finishReason).toBe('goal');
+    expect(game.state.active).toBeNull();
+    expect(game.drainEvents()).toContainEqual({ type: 'finished', reason: 'goal' });
+  });
+
+  it('ends ultra when three minutes of play have passed', () => {
+    class BottomlessPlayfield extends CellPlayfield {
+      override lock() {
+        return null;
+      }
+    }
+    const game = afterCountdown({ ...modeRules('ultra'), createPlayfield: () => new BottomlessPlayfield() });
+    play(game, 179000);
+    expect(game.state.status).toBe('playing');
+    play(game, 2000);
+    expect(game.state.status).toBe('finished');
+    expect(game.state.finishReason).toBe('goal');
+    expect(game.state.elapsedMs).toBe(180000);
+  });
 });

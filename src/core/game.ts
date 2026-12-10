@@ -93,13 +93,16 @@ export class Game {
   }
 
   update(dtMs: number): void {
-    const playMs = this.status === 'countdown' ? this.runCountdown(dtMs) : dtMs;
-    if (this.status !== 'playing' || playMs <= 0) return;
+    const offeredMs = this.status === 'countdown' ? this.runCountdown(dtMs) : dtMs;
+    if (this.status !== 'playing' || offeredMs <= 0) return;
+    const playMs = Math.min(offeredMs, this.msUntilTimeGoal());
     this.elapsedMs += playMs;
     this.advance(playMs);
-    if (this.status !== 'playing') return;
-    this.applyOutcome(this.playfield.tick(playMs, this.rng));
-    this.settle();
+    if (this.status === 'playing') {
+      this.applyOutcome(this.playfield.tick(playMs, this.rng));
+      this.settle();
+    }
+    if (this.status === 'playing' && this.msUntilTimeGoal() <= 0) this.finish('goal');
   }
 
   get state(): GameState {
@@ -292,7 +295,12 @@ export class Game {
     this.tally.pieceLocked();
     this.holdUsed = false;
     this.applyOutcome(outcome);
-    this.spawn(this.takeNext());
+    if (this.status === 'playing') this.spawn(this.takeNext());
+  }
+
+  private msUntilTimeGoal(): number {
+    const goal = this.mode.goal;
+    return goal.kind === 'time' ? Math.max(0, goal.ms - this.elapsedMs) : Infinity;
   }
 
   private applyOutcome(outcome: ClearOutcome | null): void {
@@ -300,6 +308,8 @@ export class Game {
     const levelBefore = this.tally.level;
     this.events.push(...this.tally.credit(outcome));
     if (this.tally.level > levelBefore) this.gravity.quicken(this.tally.level);
+    const goal = this.mode.goal;
+    if (goal.kind === 'lines' && this.tally.lines >= goal.lines) this.finish('goal');
   }
 
   private finish(reason: FinishReason): void {
