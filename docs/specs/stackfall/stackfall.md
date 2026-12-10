@@ -1,0 +1,126 @@
+# Stackfall
+
+## Overview
+
+Stackfall is an original falling-block puzzle game that runs in the browser. Pieces of four squares fall into a 10×20 well, the player moves and rotates them, and filled rows clear. It has six modes, speed that rises with level, original chiptune music synthesized at runtime, and switchable visual themes. It must not reuse the name, branding, art or music of any existing falling-block game.
+
+Design rationale and the decisions made with the player: [`../../superpowers/specs/2026-12-10-stackfall-design.md`](../../superpowers/specs/2026-12-10-stackfall-design.md).
+
+## Personas
+
+- **Player:** a fast, reaction-driven player who wants pressure, rising speed and music that builds. Plays on a desktop browser with a keyboard or a gamepad. Will later play on a phone with touch controls.
+
+## Core Requirements
+
+### Must Have
+
+**Board and pieces**
+- The well is 10 columns × 20 visible rows, plus 2 hidden rows above where pieces spawn.
+- There are 7 piece shapes made of 4 squares each. The order is dealt from a shuffled bag of all 7 that refills when empty, so each run of 7 consecutive pieces from a bag boundary contains every shape exactly once.
+- A spawned piece that overlaps existing blocks ends the game (top out).
+- A rotation that would collide tries a fixed list of kick offsets in order and uses the first one that fits. If none fits, the rotation does not happen.
+- A piece resting on the stack locks after 500 ms. A successful move or rotation restarts that timer, up to 15 resets per piece. After that, it locks on the next gravity step while it is grounded.
+- Hard drop moves the piece straight down to its resting position and locks it immediately.
+- Hold swaps the current piece with the held piece, or with the next piece if nothing is held. Hold can be used once per piece until that piece locks.
+- The next queue shows 5 pieces.
+- The ghost piece shows the active piece's hard-drop landing position. It can be switched on or off in settings and defaults to on.
+
+**Controls and input**
+- Actions: move left, move right, soft drop, hard drop, rotate clockwise, rotate counter-clockwise, hold, pause.
+- Input is read every frame. A press is applied before the frame it occurs in is rendered.
+- Holding left or right moves once immediately. After the auto-repeat delay (default 130 ms) it repeats every repeat interval (default 10 ms). A repeat interval of 0 slides the piece to the wall in that frame. Both values can be changed in settings.
+- Every action can be rebound. A standard-mapping gamepad drives the same actions.
+- Every input source (keyboard, gamepad, and touch later) produces the same action events. Game logic never reads a device directly.
+
+**Speed and levels**
+- Level starts at 1 and rises by 1 for every 10 lines (see each mode for what counts as a line).
+- Gravity (time per row) gets shorter with each level and has a floor. From about level 20 on, pieces drop to the floor almost instantly.
+
+**Modes**
+- Marathon: endless. Ends on top out.
+- Sprint: ends in a win when 40 lines are cleared. The result is the elapsed time. A top out ends the run with no recorded result.
+- Ultra: ends when 3:00 of play time has elapsed. The result is the score.
+- Bomb, Sand, Color: twist rules, specified in [`./twist-modes.md`](./twist-modes.md). Leveling works as in Marathon. They end on top out.
+
+**Scoring**
+- Line clears score 100 / 300 / 500 / 800 × level for 1 / 2 / 3 / 4 rows.
+- A 4-row clear directly after another 4-row clear (with no 1–3-row clear between) scores 1.5×.
+- Combo: each consecutive piece that clears anything adds 50 × combo count × level, where the second clearing piece in a row has combo count 1.
+- Soft drop scores 1 point per row moved, and hard drop 2 points per row.
+- Twist-mode bonuses are defined in the twist modes spec.
+
+**Game flow**
+- Start menu → choose mode → 3-2-1 countdown → play.
+- Pause and resume with Esc or P. While paused, timers, gravity and lock delay are frozen and the board is hidden.
+- Game over screen: final score, lines, level reached, and time played. Sprint shows the time as the main result. Buttons: Play Again (same mode, immediate restart) and Menu.
+
+**High scores**
+- Each mode keeps a top 10. Sprint ranks by lowest time; every other mode ranks by highest score.
+- A result that makes the top 10 asks for a name of 1–8 characters. The new entry is highlighted on the list.
+
+**Themes**
+- Three themes ship: Soft Modern (the default), Neon Night and Pixel Arcade.
+- A theme only changes how things look: colors, block drawing style, background, fonts and effects. Gameplay, music and sound effects are the same in every theme.
+- Adding a theme means adding one theme definition. No game logic changes.
+
+**Music and sound**
+- Specified in [`./music.md`](./music.md).
+
+**Persistence**
+- Settings (theme, ghost, timing, key bindings, volumes, mute) and high scores persist in the browser's `localStorage`. They survive a reload.
+
+### Must Not Do
+
+- No network requests at runtime. No accounts, multiplayer or online leaderboards.
+- No audio or image assets taken from other games. All audio is synthesized at runtime.
+- No visible input latency or frame stutter during play, at any level.
+- Music cannot be impossible to turn off: mute and volume controls are always reachable.
+
+### Nice to Have
+
+- Touch controls and a phone-sized layout. This is a future requirement (per the player), not part of the first pass. The action-event input layer and a layout that scales with the viewport keep it possible.
+
+## Technical Constraints
+
+- TypeScript, built with Vite and tested with Vitest. Rendering on a 2D canvas. Menus are plain DOM, with no UI framework.
+- `yarn` only. [from: team conventions]
+- TDD for game logic. [from: team conventions]
+- The game rules form a pure, deterministic core. Time (milliseconds per tick) and randomness (a seeded generator) are passed in, so identical inputs replay identically. The rules have no access to the DOM, audio, storage or the clock. The rendering, input, audio and storage shell reads the game state and sends actions in.
+- Simulation runs on a fixed timestep driven by `requestAnimationFrame`. Input collected during a frame is applied before that frame's simulation steps.
+- Targets current desktop Chrome, Safari and Firefox. Phone browsers come later.
+
+## Resilience
+
+No external dependencies. No resilience strategy required.
+
+- If `localStorage` is unavailable or has corrupt data, the game starts with default settings and empty high scores and keeps playing. Writes that fail are ignored.
+- Browsers start audio muted until the player first interacts with the page. The audio context is started on the first key press or click.
+
+## Observability
+
+A local, client-only game with no telemetry. Unexpected errors are logged to the browser console. Nothing is sent anywhere.
+
+## Security
+
+- The only attack surface is local: the high-score name field and `localStorage` contents.
+- Names are rendered as text (`textContent`), never as HTML.
+- Data read from `localStorage` is validated against the expected shape before use. Anything else is discarded.
+- No PII beyond a player-chosen name of up to 8 characters, stored only locally.
+
+## Performance & Scalability
+
+- 60 fps on a typical laptop at every level, in every mode and theme, including Sand mode at a full board.
+- At most 1 frame (≈16.7 ms) from a key press to the rendered change.
+- Sand simulation must update a full board of grains within the per-frame budget.
+- Single-player and local, so there is nothing to scale.
+
+## Open Questions
+
+- Gravity curve values, music layer thresholds and twist bonus sizes are tuning, decided during build and adjusted by feel. Not blocking.
+
+## Feature Breakdown
+
+- Core engine, controls, classic modes, scoring, game flow, high scores, themes and persistence are covered in this spec.
+- Bomb, Sand and Color modes → [`./twist-modes.md`](./twist-modes.md)
+- Music and sound effects → [`./music.md`](./music.md)
+- Touch controls → future feature spec (not yet written)
