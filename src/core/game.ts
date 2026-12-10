@@ -54,6 +54,7 @@ const HARD_DROP_POINTS_PER_ROW = 2;
 const DIRECTION_DX: Record<Direction, number> = { left: -1, right: 1 };
 
 const isDirection = (action: Action): action is Direction => action === 'left' || action === 'right';
+const carriesThroughCountdown = (action: Action): boolean => isDirection(action) || action === 'softDrop';
 
 export class Game {
   private readonly mode: ModeRules;
@@ -93,7 +94,7 @@ export class Game {
       return this.release(event.action);
     }
     if (event.action === 'pause') return this.togglePause();
-    if (this.status === 'countdown') this.heldThroughCountdown.add(event.action);
+    if (this.status === 'countdown' && carriesThroughCountdown(event.action)) this.heldThroughCountdown.add(event.action);
     if (this.status === 'playing') this.press(event.action);
   }
 

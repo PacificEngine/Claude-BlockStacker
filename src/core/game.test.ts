@@ -63,6 +63,13 @@ describe('game', () => {
     expect(active(game).x).toBe(3 + 4);
   });
 
+  it('ignores a hard drop held through the countdown', () => {
+    const game = new Game({ mode: modeRules('marathon'), seed: SEED, timing: TIMING });
+    press(game, 'hardDrop');
+    play(game, 3000 + 10);
+    expect(eventTypes(game)).not.toContain('lock');
+  });
+
   it('locks a resting piece only after the 500 ms grace period', () => {
     const game = afterCountdown(withGrid(stackBelowSpawn()));
     play(game, 450);
