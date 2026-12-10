@@ -38,3 +38,16 @@ export interface InputEvent {
 }
 
 export type Rng = () => number;
+
+export type GameEvent =
+  | { type: 'move' }
+  | { type: 'rotate' }
+  | { type: 'lock' }
+  | { type: 'hardDrop' }
+  | { type: 'hold' }
+  | { type: 'clear'; rows: number }
+  | { type: 'levelUp'; level: number }
+  | { type: 'bomb'; size: number }
+  | { type: 'sandClear'; grains: number }
+  | { type: 'colorPop'; chain: number }
+  | { type: 'finished'; reason: 'topOut' | 'goal' };

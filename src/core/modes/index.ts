@@ -1,0 +1,33 @@
+import { CellPlayfield } from '../playfield';
+import type { Playfield } from '../playfield';
+import { PIECE_TYPES } from '../types';
+import type { Block, ModeId, PieceType, Rng } from '../types';
+
+export interface ModeRules {
+  id: ModeId;
+  createPlayfield(): Playfield;
+  decorate(type: PieceType, rng: Rng): Block[];
+  goal: { kind: 'endless' } | { kind: 'lines'; lines: number } | { kind: 'time'; ms: number };
+  backToBack: boolean;
+}
+
+const BLOCKS_PER_PIECE = 4;
+
+const decorateByType = (type: PieceType): Block[] =>
+  Array.from({ length: BLOCKS_PER_PIECE }, () => ({ color: PIECE_TYPES.indexOf(type), bomb: false }));
+
+const MARATHON: ModeRules = {
+  id: 'marathon',
+  createPlayfield: () => new CellPlayfield(),
+  decorate: decorateByType,
+  goal: { kind: 'endless' },
+  backToBack: true,
+};
+
+const MODES: Partial<Record<ModeId, ModeRules>> = { marathon: MARATHON };
+
+export function modeRules(id: ModeId): ModeRules {
+  const rules = MODES[id];
+  if (!rules) throw new Error(`Mode not available: ${id}`);
+  return rules;
+}
