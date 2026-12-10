@@ -18,7 +18,7 @@ export type PlayfieldView =
 export interface Playfield {
   collides(cells: Point[]): boolean;
   lock(piece: ActivePiece): ClearOutcome | null;
-  tick(dtMs: number, rng: Rng): ClearOutcome | null;
+  tick(dtMs: number, rng: Rng, solid: Point[]): ClearOutcome | null;
   view(): PlayfieldView;
 }
 

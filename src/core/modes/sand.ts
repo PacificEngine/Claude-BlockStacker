@@ -32,6 +32,8 @@ export class SandPlayfield implements Playfield {
   private readonly grains = new Uint8Array(WIDTH * HEIGHT);
   private readonly seen = new Uint32Array(WIDTH * HEIGHT);
   private readonly region = new Int32Array(WIDTH * HEIGHT);
+  private readonly solidMask = new Uint8Array(WIDTH * HEIGHT);
+  private solidCells: Point[] = [];
   private searchStamp = 0;
   private elapsedMs = 0;
   private carriedGrains = 0;
@@ -48,8 +50,9 @@ export class SandPlayfield implements Playfield {
     return null;
   }
 
-  tick(dtMs: number, rng: Rng): ClearOutcome | null {
+  tick(dtMs: number, rng: Rng, solid: Point[]): ClearOutcome | null {
     this.elapsedMs += dtMs;
+    this.placeSolid(solid);
     const events: GameEvent[] = [];
     let removed = 0;
     while (this.elapsedMs >= PASS_MS) {
@@ -77,6 +80,21 @@ export class SandPlayfield implements Playfield {
     return { rows: 0, lineCredit: Math.floor(grains / GRAINS_PER_LINE), bonus: removed, events };
   }
 
+  private placeSolid(cells: Point[]): void {
+    const unchanged =
+      cells.length === this.solidCells.length &&
+      cells.every((cell, i) => cell.x === this.solidCells[i].x && cell.y === this.solidCells[i].y);
+    if (unchanged) return;
+    this.solidCells.forEach((cell) => this.markCell(this.solidMask, cell, 0));
+    this.solidCells = cells.map((cell) => ({ ...cell }));
+    this.solidCells.forEach((cell) => this.markCell(this.solidMask, cell, 1));
+    this.settled = false;
+  }
+
+  private isOpen(index: number): boolean {
+    return this.grains[index] === EMPTY && this.solidMask[index] === 0;
+  }
+
   private cellHasSand(cell: Point): boolean {
     const left = cell.x * GRAINS_PER_CELL;
     const top = cell.y * GRAINS_PER_CELL;
@@ -89,10 +107,14 @@ export class SandPlayfield implements Playfield {
   }
 
   private fillCell(cell: Point, grain: number): void {
+    this.markCell(this.grains, cell, grain);
+  }
+
+  private markCell(layer: Uint8Array, cell: Point, value: number): void {
     const left = cell.x * GRAINS_PER_CELL;
     const top = cell.y * GRAINS_PER_CELL;
     for (let y = top; y < top + GRAINS_PER_CELL; y++) {
-      this.grains.fill(grain, y * WIDTH + left, y * WIDTH + left + GRAINS_PER_CELL);
+      layer.fill(value, y * WIDTH + left, y * WIDTH + left + GRAINS_PER_CELL);
     }
   }
 
@@ -114,7 +136,7 @@ export class SandPlayfield implements Playfield {
     const grain = this.grains[from];
     if (grain === EMPTY) return false;
     const below = from + WIDTH;
-    const target = this.grains[below] === EMPTY ? below : this.diagonalTarget(x, below, rng);
+    const target = this.isOpen(below) ? below : this.diagonalTarget(x, below, rng);
     if (target === null) return false;
     this.grains[target] = grain;
     this.grains[from] = EMPTY;
@@ -122,8 +144,8 @@ export class SandPlayfield implements Playfield {
   }
 
   private diagonalTarget(x: number, below: number, rng: Rng): number | null {
-    const leftOpen = x > 0 && this.grains[below - 1] === EMPTY;
-    const rightOpen = x < LAST_X && this.grains[below + 1] === EMPTY;
+    const leftOpen = x > 0 && this.isOpen(below - 1);
+    const rightOpen = x < LAST_X && this.isOpen(below + 1);
     if (leftOpen && rightOpen) return rng() < 0.5 ? below - 1 : below + 1;
     if (leftOpen) return below - 1;
     if (rightOpen) return below + 1;

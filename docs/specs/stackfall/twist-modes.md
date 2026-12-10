@@ -33,6 +33,7 @@ The core engine: board, pieces, line detection, gravity, scoring and the seeded 
 - Pieces in Sand mode are one solid color per piece, from a palette of 4 colors.
 - A piece falls and is controlled as a normal solid piece. It collides with the sand surface at grain resolution.
 - On lock, each of the piece's squares becomes a 6×6 block of grains of the piece's color, so the sand grid is 60 × 120 grains (plus the hidden spawn area).
+- The active piece is solid to sand. Grains never move into the cells the falling piece occupies.
 - Grain physics, each simulation step: a grain moves down if the cell below is empty. Otherwise it moves diagonally down-left or down-right if empty, picking randomly when both are. Otherwise it stays.
 - Clear rule: after the sand settles each step, any connected same-color region (8-way connectivity) that touches both the left wall and the right wall is removed entirely. Mixed-color bands never clear.
 - Top out: the game ends if a newly spawned piece overlaps sand.

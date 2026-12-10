@@ -99,7 +99,7 @@ export class Game {
     this.elapsedMs += playMs;
     this.advance(playMs);
     if (this.status === 'playing') {
-      this.applyOutcome(this.playfield.tick(playMs, this.rng));
+      this.applyOutcome(this.playfield.tick(playMs, this.rng, this.active ? cellsOf(this.active) : []));
       this.settle();
     }
     if (this.status === 'playing' && this.msUntilTimeGoal() <= 0) this.finish('goal');

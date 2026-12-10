@@ -47,7 +47,7 @@ describe('sand playfield', () => {
     const playfield = new SandPlayfield();
     playfield.lock(pieceAt('O', 3, 20, 0));
     expect(occupiedColumns(playfield)).toBe(12);
-    playfield.tick(ONE_SECOND_MS, createRng(1));
+    playfield.tick(ONE_SECOND_MS, createRng(1), []);
     expect(occupiedColumns(playfield)).toBeGreaterThan(12);
     expect(grainCount(playfield)).toBe(4 * 36);
   });
@@ -55,7 +55,7 @@ describe('sand playfield', () => {
   it('clears a single-color path that reaches from wall to wall', () => {
     const playfield = new SandPlayfield();
     lockBottomBand(playfield, [1, 1, 1]);
-    expect(playfield.tick(ONE_SECOND_MS, createRng(1))).toEqual({
+    expect(playfield.tick(ONE_SECOND_MS, createRng(1), [])).toEqual({
       rows: 0,
       lineCredit: 1,
       bonus: 432,
@@ -67,7 +67,7 @@ describe('sand playfield', () => {
   it('keeps a wall-to-wall band of mixed colors', () => {
     const playfield = new SandPlayfield();
     lockBottomBand(playfield, [0, 1, 2]);
-    expect(playfield.tick(ONE_SECOND_MS, createRng(1))).toBeNull();
+    expect(playfield.tick(ONE_SECOND_MS, createRng(1), [])).toBeNull();
     expect(grainCount(playfield)).toBe(432);
   });
 
@@ -78,16 +78,25 @@ describe('sand playfield', () => {
     expect(playfield.collides([{ x: 4, y: 19 }])).toBe(false);
   });
 
+  it('pours sand around the falling piece instead of into it, so no grains vanish when it locks', () => {
+    const playfield = new SandPlayfield();
+    playfield.lock(pieceAt('O', 3, 17, 0));
+    const fallingPiece = [3, 4, 5, 6].map((x) => ({ x, y: 21 }));
+    playfield.tick(ONE_SECOND_MS, createRng(1), fallingPiece);
+    expect(playfield.collides(fallingPiece)).toBe(false);
+    expect(grainCount(playfield)).toBe(4 * 36);
+  });
+
   it('runs a frame of falling sand on a crowded board within a few milliseconds', () => {
     const playfield = new SandPlayfield();
     const rng = createRng(7);
     for (let y = 0; y < 14; y += 2) {
       for (let x = -1; x < 9; x += 2) playfield.lock(pieceAt('O', x, y, colorUnlikeNeighbors(x, y)));
     }
-    playfield.tick(ONE_FRAME_MS, rng);
+    playfield.tick(ONE_FRAME_MS, rng, []);
     expect(grainCount(playfield)).toBe(5040);
     const start = performance.now();
-    playfield.tick(ONE_FRAME_MS, rng);
+    playfield.tick(ONE_FRAME_MS, rng, []);
     expect(performance.now() - start).toBeLessThan(4);
   });
 });
