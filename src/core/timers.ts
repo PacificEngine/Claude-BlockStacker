@@ -102,10 +102,11 @@ export class LockDelay {
     this.remainingMs = LOCK_DELAY_MS;
   }
 
-  reachRow(y: number): void {
-    if (y <= this.lowestY) return;
+  reachRow(y: number): boolean {
+    if (y <= this.lowestY) return false;
     this.lowestY = y;
     this.remainingMs = LOCK_DELAY_MS;
+    return true;
   }
 }
 

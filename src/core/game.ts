@@ -256,7 +256,8 @@ export class Game {
     const wasGrounded = this.isGrounded();
     this.active = rotated;
     this.emit({ type: 'rotate' });
-    if (wasGrounded) this.lockDelay.grantReset();
+    const reachedNewRow = this.lockDelay.reachRow(rotated.y);
+    if (wasGrounded && !reachedNewRow) this.lockDelay.grantReset();
     this.settle();
   }
 

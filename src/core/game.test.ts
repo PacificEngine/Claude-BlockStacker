@@ -76,6 +76,27 @@ describe('game', () => {
     expect(eventTypes(game)).toContain('lock');
   });
 
+  it('restarts the lock timer when a rotation kicks the piece down to a new lowest row, even with no resets left', () => {
+    const grid = createGrid();
+    grid[18][3] = { color: 0, bomb: false };
+    fill(grid, 19, [5]);
+    const game = afterCountdown(withGrid(grid));
+    press(game, 'softDrop');
+    play(game, 850);
+    release(game, 'softDrop');
+    for (let reset = 1; reset <= 15; reset++) {
+      play(game, 100);
+      tap(game, reset % 2 === 1 ? 'right' : 'left');
+    }
+    play(game, 100);
+    tap(game, 'left');
+    play(game, 300);
+    tap(game, 'rotateCW');
+    expect(active(game)).toMatchObject({ rotation: 1, x: 3, y: 19 });
+    play(game, 200);
+    expect(eventTypes(game)).not.toContain('lock');
+  });
+
   it('slides a held direction after the auto-repeat delay', () => {
     const game = afterCountdown();
     press(game, 'right');
