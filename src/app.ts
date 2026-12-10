@@ -114,11 +114,11 @@ class App {
   }
 
   private readonly frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
     const frameMs = this.lastFrameAt === null ? 0 : now - this.lastFrameAt;
     this.lastFrameAt = now;
     this.gamepad.poll();
     if (this.game) this.runGame(this.game, frameMs);
-    requestAnimationFrame(this.frame);
   };
 
   private runGame(game: Game, frameMs: number): void {
