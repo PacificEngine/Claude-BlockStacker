@@ -30,14 +30,41 @@ const MODE_DESCRIPTIONS: Record<ModeId, string> = {
 
 export class Screens {
   private readonly overlay: HTMLDivElement;
+  private readonly freshKeys = new Set<string>();
+  private staleKeyInFlight = false;
 
   constructor(root: HTMLElement) {
     this.overlay = el('div', 'overlay');
     this.overlay.hidden = true;
+    this.overlay.addEventListener('keydown', this.onKeyDown, true);
+    this.overlay.addEventListener('keyup', this.onKeyUp, true);
+    this.overlay.addEventListener('click', this.onClick, true);
     root.append(this.overlay);
   }
 
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.repeat) return this.markStaleKey();
+    this.freshKeys.add(event.code);
+  };
+
+  private readonly onKeyUp = (event: KeyboardEvent): void => {
+    if (!this.freshKeys.delete(event.code)) this.markStaleKey();
+  };
+
+  private readonly onClick = (event: MouseEvent): void => {
+    const fromKeyboard = event.detail === 0;
+    if (!fromKeyboard || !this.staleKeyInFlight) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
+  private markStaleKey(): void {
+    this.staleKeyInFlight = true;
+    setTimeout(() => (this.staleKeyInFlight = false));
+  }
+
   show(screen: Screen, backdrop: Backdrop = 'dim'): void {
+    this.freshKeys.clear();
     this.overlay.classList.toggle('overlay-solid', backdrop === 'solid');
     this.overlay.replaceChildren(screen.panel);
     this.overlay.hidden = false;
