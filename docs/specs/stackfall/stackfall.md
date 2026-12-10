@@ -17,6 +17,7 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 **Board and pieces**
 - The well is 10 columns × 20 visible rows, plus 2 hidden rows above where pieces spawn.
 - There are 7 piece shapes made of 4 squares each. The order is dealt from a shuffled bag of all 7 that refills when empty, so each run of 7 consecutive pieces from a bag boundary contains every shape exactly once.
+- A piece spawns with its lowest row already in the first visible row, so the player sees it at once. A piece spawned entirely inside the hidden rows stays invisible until gravity pulls it down, which is a second or more at level 1.
 - A spawned piece that overlaps existing blocks ends the game (top out).
 - A rotation that would collide tries a fixed list of kick offsets in order and uses the first one that fits. If none fits, the rotation does not happen.
 - A piece resting on the stack locks after 500 ms. A successful move or rotation restarts that timer, up to 15 resets per piece. After that, moves and rotations no longer restart the timer, so the piece locks when the current 500 ms runs out. Reaching a new lowest row restarts the timer without using up a reset.

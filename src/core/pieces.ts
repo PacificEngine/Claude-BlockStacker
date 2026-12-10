@@ -1,3 +1,4 @@
+import { HIDDEN_ROWS } from './types';
 import type { Block, PieceType, Point, Rotation } from './types';
 
 export interface ActivePiece {
@@ -12,7 +13,7 @@ type Collides = (cells: Point[]) => boolean;
 type KickTable = Record<string, Point[]>;
 
 const SPAWN_X = 3;
-const SPAWN_Y = 0;
+const SPAWN_Y = HIDDEN_ROWS - 1;
 const ROTATION_COUNT = 4;
 const SMALL_BOX_SIZE = 3;
 const LARGE_BOX_SIZE = 4;

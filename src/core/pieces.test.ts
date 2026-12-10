@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellsOf, spawnPiece, tryMove, tryRotate } from './pieces';
+import { HIDDEN_ROWS, PIECE_TYPES } from './types';
 import type { Point } from './types';
 
 const blocks4 = () => Array.from({ length: 4 }, () => ({ color: 0, bomb: false }));
@@ -28,5 +29,11 @@ describe('pieces', () => {
     const piece = { ...spawnPiece('O', blocks4()), x: -1 };
     expect(tryMove(piece, -1, 0, wall)).toBeNull();
     expect(piece.x).toBe(-1);
+  });
+
+  it("shows every new piece's lowest row in the first visible row", () => {
+    for (const type of PIECE_TYPES) {
+      expect(Math.max(...cellsOf(spawnPiece(type, blocks4())).map((c) => c.y))).toBe(HIDDEN_ROWS);
+    }
   });
 });

@@ -38,7 +38,7 @@ const fill = (grid: Grid, y: number, gaps: number[]) => {
 
 const stackBelowSpawn = () => {
   const grid = createGrid();
-  for (let y = 2; y < grid.length; y++) fill(grid, y, [0]);
+  for (let y = 3; y < grid.length; y++) fill(grid, y, [0]);
   return grid;
 };
 
@@ -52,7 +52,7 @@ describe('game', () => {
     tap(game, 'hardDrop');
     expect(game.state.status).toBe('countdown');
     expect(game.state.score).toBe(0);
-    expect(active(game).y).toBe(0);
+    expect(active(game).y).toBe(1);
   });
 
   it('locks a resting piece only after the 500 ms grace period', () => {
@@ -125,9 +125,9 @@ describe('game', () => {
   it('scores a hard drop at 2 per row and locks immediately', () => {
     const game = afterCountdown();
     tap(game, 'hardDrop');
-    expect(game.state.score).toBe(2 * 20);
+    expect(game.state.score).toBe(2 * 19);
     expect(eventTypes(game)).toEqual(['hardDrop', 'lock']);
-    expect(active(game).y).toBe(0);
+    expect(active(game).y).toBe(1);
   });
 
   it('lets hold swap only once per piece', () => {
@@ -146,7 +146,7 @@ describe('game', () => {
     const game = afterCountdown(withGrid(grid));
     tap(game, 'hardDrop');
     expect(game.state.lines).toBe(1);
-    expect(game.state.score).toBe(100 * 1 + 2 * 20);
+    expect(game.state.score).toBe(100 * 1 + 2 * 19);
     expect(game.drainEvents()).toContainEqual({ type: 'clear', rows: 1 });
   });
 
@@ -164,11 +164,11 @@ describe('game', () => {
     tap(game, 'pause');
     play(game, 5000);
     expect(game.state.status).toBe('paused');
-    expect(active(game).y).toBe(0);
+    expect(active(game).y).toBe(1);
     expect(game.state.elapsedMs).toBe(elapsedAtPause);
     tap(game, 'pause');
     play(game, 1100);
-    expect(active(game).y).toBe(1);
+    expect(active(game).y).toBe(2);
   });
 
   it('finishes a sprint the moment the goal line clears', () => {
