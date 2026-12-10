@@ -158,6 +158,33 @@ describe('game', () => {
     expect(game.drainEvents()).toContainEqual({ type: 'clear', rows: 1 });
   });
 
+  it('adds a combo bonus when the next piece clears a row too', () => {
+    const grid = createGrid();
+    fill(grid, 19, [3, 4, 5, 6]);
+    fill(grid, 20, [3, 4, 5, 6]);
+    fill(grid, 21, [4, 5]);
+    const game = afterCountdown(withGrid(grid));
+    tap(game, 'hardDrop');
+    tap(game, 'hardDrop');
+    expect(game.state.lines).toBe(2);
+    expect(game.state.score).toBe(2 * 19 + 100 + 2 * 18 + 100 + 50);
+  });
+
+  it('pays 1.5x for a 4-row clear that follows another, even with a quiet piece between', () => {
+    const outcomes = [4, 0, 4];
+    class ScriptedPlayfield extends CellPlayfield {
+      override lock() {
+        const rows = outcomes.shift() ?? 0;
+        return rows === 0 ? null : { rows, lineCredit: rows, bonus: 0, events: [] };
+      }
+    }
+    const game = afterCountdown({ ...modeRules('marathon'), createPlayfield: () => new ScriptedPlayfield() });
+    tap(game, 'hardDrop');
+    tap(game, 'hardDrop');
+    tap(game, 'hardDrop');
+    expect(game.state.score).toBe(3 * 2 * 19 + 800 + 800 * 1.5);
+  });
+
   it('ends the game when a new piece cannot spawn', () => {
     const game = afterCountdown(withGrid(stackBelowSpawn()));
     tap(game, 'hardDrop');
