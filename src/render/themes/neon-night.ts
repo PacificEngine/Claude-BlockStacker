@@ -32,6 +32,16 @@ const BACKDROP_OUTER = '#0a0618';
 const BACKDROP_CENTER_X = 0.3;
 const BACKDROP_CENTER_Y = 0.2;
 const BACKDROP_OUTER_STOP = 0.7;
+const GLOW_REACH_PER_BLUR = 2;
+const MAX_GLOW_SPRITES = 512;
+const SUBPIXEL_STEPS = 100;
+
+interface DeviceSpot {
+  pixel: number;
+  offset: number;
+}
+
+const glowSprites = new Map<string, OffscreenCanvas>();
 
 let backdropCache: { ctx: CanvasRenderingContext2D; w: number; h: number; fill: CanvasGradient } | null = null;
 
@@ -68,27 +78,75 @@ function drawBomb(ctx: CanvasRenderingContext2D, x: number, y: number, size: num
   ctx.fill();
 }
 
-function drawBlock(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, style: BlockStyle): void {
-  ctx.beginPath();
+function traceBlock(ctx: CanvasPath, x: number, y: number, size: number): void {
   ctx.roundRect(x + BLOCK_INSET + 0.5, y + BLOCK_INSET + 0.5, size - 2 * BLOCK_INSET - 1, size - 2 * BLOCK_INSET - 1, BLOCK_RADIUS);
+}
+
+const glowReach = (blur: number): number => Math.ceil(blur * GLOW_REACH_PER_BLUR);
+
+function deviceSpot(position: number, scale: number, translate: number): DeviceSpot {
+  const device = position * scale + translate;
+  const pixel = Math.floor(device);
+  return { pixel, offset: Math.round((device - pixel) * SUBPIXEL_STEPS) / SUBPIXEL_STEPS };
+}
+
+function paintGlowSprite(color: string, size: number, blur: number, scale: number, left: number, top: number): OffscreenCanvas {
+  const reach = glowReach(blur);
+  const side = Math.ceil(size * scale) + 1 + 2 * reach;
+  const sprite = new OffscreenCanvas(side, side);
+  const ctx = sprite.getContext('2d');
+  if (!ctx) return sprite;
+  ctx.setTransform(scale, 0, 0, scale, reach + left, reach + top);
+  ctx.beginPath();
+  traceBlock(ctx, 0, 0, size);
   ctx.lineWidth = 1;
   ctx.strokeStyle = color;
-  if (style.ghost) {
-    ctx.setLineDash(GHOST_DASH);
-    ctx.globalAlpha = GHOST_ALPHA;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.setLineDash(SOLID_LINE);
-    return;
-  }
   ctx.shadowColor = color;
-  ctx.shadowBlur = glowForLevel(style.level);
+  ctx.shadowBlur = blur;
   ctx.fillStyle = color;
   ctx.globalAlpha = FILL_ALPHA;
   ctx.fill();
   ctx.globalAlpha = 1;
   ctx.stroke();
-  if (style.bomb) drawBomb(ctx, x, y, size, style.elapsedMs);
+  return sprite;
+}
+
+function glowSprite(color: string, size: number, blur: number, scale: number, left: number, top: number): OffscreenCanvas {
+  const key = `${color}|${size}|${blur}|${scale}|${left}|${top}`;
+  const cached = glowSprites.get(key);
+  if (cached) return cached;
+  if (glowSprites.size >= MAX_GLOW_SPRITES) glowSprites.clear();
+  const sprite = paintGlowSprite(color, size, blur, scale, left, top);
+  glowSprites.set(key, sprite);
+  return sprite;
+}
+
+function drawGhostBlock(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string): void {
+  ctx.beginPath();
+  traceBlock(ctx, x, y, size);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = color;
+  ctx.setLineDash(GHOST_DASH);
+  ctx.globalAlpha = GHOST_ALPHA;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.setLineDash(SOLID_LINE);
+}
+
+function drawBlock(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, style: BlockStyle): void {
+  if (style.ghost) return drawGhostBlock(ctx, x, y, size, color);
+  const transform = ctx.getTransform();
+  const scale = transform.a || 1;
+  const blur = glowForLevel(style.level);
+  const column = deviceSpot(x, scale, transform.e);
+  const row = deviceSpot(y, scale, transform.f);
+  const sprite = glowSprite(color, size, blur, scale, column.offset, row.offset);
+  const reach = glowReach(blur);
+  const spriteX = (column.pixel - reach - transform.e) / scale;
+  const spriteY = (row.pixel - reach - transform.f) / scale;
+  ctx.drawImage(sprite, spriteX, spriteY, sprite.width / scale, sprite.height / scale);
+  if (!style.bomb) return;
+  drawBomb(ctx, x, y, size, style.elapsedMs);
   ctx.shadowBlur = 0;
 }
 
