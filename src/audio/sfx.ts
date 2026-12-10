@@ -189,6 +189,11 @@ function playColorPop(synth: Synth, now: number, chain: number): void {
   ]);
 }
 
+export function oneMoveSoundPerFrame(events: GameEvent[]): GameEvent[] {
+  const firstMove = events.findIndex((event) => event.type === 'move');
+  return events.filter((event, i) => event.type !== 'move' || i === firstMove);
+}
+
 export function playSfx(synth: Synth, event: GameEvent): void {
   const now = synth.currentTime();
   if (now === null) return;

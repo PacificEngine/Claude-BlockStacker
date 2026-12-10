@@ -1,6 +1,6 @@
 import { Music } from './audio/music';
 import { musicIntensity, tuneFor } from './audio/music-params';
-import { playSfx } from './audio/sfx';
+import { oneMoveSoundPerFrame, playSfx } from './audio/sfx';
 import { Synth } from './audio/synth';
 import { Game } from './core/game';
 import type { GameState, GameStatus } from './core/game';
@@ -127,7 +127,7 @@ class App {
     const { steps, remainder } = stepsFor(this.accumulatorMs, frameMs);
     this.accumulatorMs = remainder;
     for (let step = 0; step < steps; step++) game.update(FIXED_STEP_MS);
-    for (const event of game.drainEvents()) playSfx(this.synth, event);
+    for (const event of oneMoveSoundPerFrame(game.drainEvents())) playSfx(this.synth, event);
     const state = game.state;
     this.music.setIntensity(intensityOf(state));
     render(this.ctx, state, this.theme, this.layout, this.settings.ghost);
