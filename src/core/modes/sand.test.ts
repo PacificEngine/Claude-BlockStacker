@@ -16,6 +16,9 @@ const pieceAt = (type: PieceType, x: number, y: number, color: number): ActivePi
   blocks: Array.from({ length: 4 }, () => ({ color, bomb: false })),
 });
 
+const colorUnlikeNeighbors = (x: number, y: number): number =>
+  (((x + 1) / 2) % 2) + 2 * ((y / 2) % 2);
+
 const lockBottomBand = (playfield: SandPlayfield, colors: number[]): void => {
   playfield.lock(pieceAt('I', 0, 20, colors[0]));
   playfield.lock(pieceAt('I', 4, 20, colors[1]));
@@ -40,7 +43,7 @@ const occupiedColumns = (playfield: SandPlayfield): number => {
 };
 
 describe('sand playfield', () => {
-  it('crumbles a landed piece into sand that slides off a ledge', () => {
+  it('crumbles a landed piece into sand that slumps into a wider pile', () => {
     const playfield = new SandPlayfield();
     playfield.lock(pieceAt('O', 3, 20, 0));
     expect(occupiedColumns(playfield)).toBe(12);
@@ -79,9 +82,10 @@ describe('sand playfield', () => {
     const playfield = new SandPlayfield();
     const rng = createRng(7);
     for (let y = 0; y < 14; y += 2) {
-      for (let x = -1; x < 9; x += 2) playfield.lock(pieceAt('O', x, y, (x + y + 1) % 4));
+      for (let x = -1; x < 9; x += 2) playfield.lock(pieceAt('O', x, y, colorUnlikeNeighbors(x, y)));
     }
     playfield.tick(ONE_FRAME_MS, rng);
+    expect(grainCount(playfield)).toBe(5040);
     const start = performance.now();
     playfield.tick(ONE_FRAME_MS, rng);
     expect(performance.now() - start).toBeLessThan(4);

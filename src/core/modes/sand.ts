@@ -138,7 +138,8 @@ export class SandPlayfield implements Playfield {
     for (let y = 0; y < HEIGHT; y++) {
       const start = y * WIDTH;
       const grain = this.grains[start];
-      if ((spanningColors & colorBit(grain)) === 0 || this.seen[start] === this.searchStamp) continue;
+      if ((spanningColors & colorBit(grain)) === 0) continue;
+      if (this.seen[start] === this.searchStamp) continue;
       const size = this.floodRegion(start, grain);
       if (!this.regionReachesRightWall(size)) continue;
       for (let i = 0; i < size; i++) this.grains[this.region[i]] = EMPTY;
