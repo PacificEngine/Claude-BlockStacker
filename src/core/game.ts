@@ -73,6 +73,7 @@ export class Game {
   private readonly autoRepeat: AutoRepeat;
   private readonly lockDelay = new LockDelay();
   private readonly gravity = new Gravity();
+  private readonly heldThroughCountdown = new Set<Action>();
 
   constructor(config: GameConfig) {
     this.mode = config.mode;
@@ -87,8 +88,12 @@ export class Game {
   }
 
   handle(event: InputEvent): void {
-    if (!event.pressed) return this.release(event.action);
+    if (!event.pressed) {
+      this.heldThroughCountdown.delete(event.action);
+      return this.release(event.action);
+    }
     if (event.action === 'pause') return this.togglePause();
+    if (this.status === 'countdown') this.heldThroughCountdown.add(event.action);
     if (this.status === 'playing') this.press(event.action);
   }
 
@@ -149,7 +154,13 @@ export class Game {
     const leftoverMs = Math.max(0, -this.countdownMs);
     this.countdownMs = 0;
     this.status = 'playing';
+    this.pressHeldKeys();
     return leftoverMs;
+  }
+
+  private pressHeldKeys(): void {
+    for (const action of this.heldThroughCountdown) this.press(action);
+    this.heldThroughCountdown.clear();
   }
 
   private togglePause(): void {

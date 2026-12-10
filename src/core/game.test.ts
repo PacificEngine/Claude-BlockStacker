@@ -55,6 +55,14 @@ describe('game', () => {
     expect(active(game).y).toBe(1);
   });
 
+  it('acts on a key held through the countdown as soon as play begins', () => {
+    const game = new Game({ mode: modeRules('marathon'), seed: SEED, timing: TIMING });
+    play(game, 1000);
+    press(game, 'right');
+    play(game, 2000 + 155);
+    expect(active(game).x).toBe(3 + 4);
+  });
+
   it('locks a resting piece only after the 500 ms grace period', () => {
     const game = afterCountdown(withGrid(stackBelowSpawn()));
     play(game, 450);
