@@ -41,7 +41,10 @@ interface DeviceSpot {
   offset: number;
 }
 
-const glowSprites = new Map<string, OffscreenCanvas>();
+type GlowSprite = OffscreenCanvas | HTMLCanvasElement;
+type SpriteSurface = { sprite: GlowSprite; ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null };
+
+const glowSprites = new Map<string, GlowSprite>();
 
 let backdropCache: { ctx: CanvasRenderingContext2D; w: number; h: number; fill: CanvasGradient } | null = null;
 
@@ -90,11 +93,22 @@ function deviceSpot(position: number, scale: number, translate: number): DeviceS
   return { pixel, offset: Math.round((device - pixel) * SUBPIXEL_STEPS) / SUBPIXEL_STEPS };
 }
 
-function paintGlowSprite(color: string, size: number, blur: number, scale: number, left: number, top: number): OffscreenCanvas {
+function createSpriteSurface(side: number): SpriteSurface {
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const sprite = new OffscreenCanvas(side, side);
+    const ctx = sprite.getContext('2d');
+    if (ctx) return { sprite, ctx };
+  }
+  const sprite = document.createElement('canvas');
+  sprite.width = side;
+  sprite.height = side;
+  return { sprite, ctx: sprite.getContext('2d') };
+}
+
+function paintGlowSprite(color: string, size: number, blur: number, scale: number, left: number, top: number): GlowSprite {
   const reach = glowReach(blur);
   const side = Math.ceil(size * scale) + 1 + 2 * reach;
-  const sprite = new OffscreenCanvas(side, side);
-  const ctx = sprite.getContext('2d');
+  const { sprite, ctx } = createSpriteSurface(side);
   if (!ctx) return sprite;
   ctx.setTransform(scale, 0, 0, scale, reach + left, reach + top);
   ctx.beginPath();
@@ -111,7 +125,7 @@ function paintGlowSprite(color: string, size: number, blur: number, scale: numbe
   return sprite;
 }
 
-function glowSprite(color: string, size: number, blur: number, scale: number, left: number, top: number): OffscreenCanvas {
+function glowSprite(color: string, size: number, blur: number, scale: number, left: number, top: number): GlowSprite {
   const key = `${color}|${size}|${blur}|${scale}|${left}|${top}`;
   const cached = glowSprites.get(key);
   if (cached) return cached;
