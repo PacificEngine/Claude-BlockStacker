@@ -353,7 +353,7 @@ export class Game {
 
   private fireGravity(): boolean {
     if (!this.active || !this.gravity.takeDue(this.tally.level)) return false;
-    this.fall();
+    if (this.fall()) this.settle();
     return true;
   }
 

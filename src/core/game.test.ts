@@ -79,8 +79,26 @@ describe('game', () => {
   it('slides a held direction after the auto-repeat delay', () => {
     const game = afterCountdown();
     press(game, 'right');
-    play(game, 130 + 10 * 3);
+    play(game, 155);
     expect(active(game).x).toBe(3 + 4);
+  });
+
+  it('tucks an instantly sliding piece into an opening it falls past', () => {
+    const grid = createGrid();
+    for (let y = 0; y < grid.length; y++) {
+      if (y !== 12 && y !== 13) fill(grid, y, [0, 1, 2, 3, 4, 5]);
+    }
+    const game = new Game({
+      mode: withGrid(grid),
+      seed: SEED,
+      timing: { autoRepeatDelayMs: 130, autoRepeatIntervalMs: 0 },
+    });
+    play(game, 3000);
+    press(game, 'right');
+    play(game, 150);
+    press(game, 'softDrop');
+    play(game, 100);
+    expect(active(game)).toMatchObject({ x: 7, y: 12 });
   });
 
   it('keeps sliding the next piece while the key stays held', () => {
