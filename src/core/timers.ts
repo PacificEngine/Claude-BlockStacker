@@ -53,6 +53,10 @@ export class AutoRepeat {
     if (this.counting()) this.untilRepeatMs -= ms;
   }
 
+  charge(ms: number): void {
+    if (this.counting()) this.untilRepeatMs = Math.max(0, this.untilRepeatMs - ms);
+  }
+
   takeDue(): RepeatStep | null {
     if (!this.counting() || !isDue(this.untilRepeatMs)) return null;
     if (this.intervalMs === 0) {

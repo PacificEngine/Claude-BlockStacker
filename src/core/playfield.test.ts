@@ -14,7 +14,7 @@ describe('cell playfield', () => {
       y: 20,
       blocks: Array.from({ length: 4 }, () => ({ color: 5, bomb: false })),
     });
-    expect(outcome?.events).toEqual([
+    expect(outcome?.events).toMatchObject([
       { type: 'vanish', cells: Array.from({ length: 10 }, (_, x) => ({ x, y: 21, color: x < 4 ? 5 : 2 })) },
     ]);
   });

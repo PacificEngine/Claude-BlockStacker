@@ -7,7 +7,7 @@ import { createRng } from './rng';
 import { Tally } from './tally';
 import { AutoRepeat, Gravity, LockDelay, isDue } from './timers';
 import type { Direction } from './timers';
-import type { Action, Block, GameEvent, InputEvent, ModeId, PieceType, Point, Rng } from './types';
+import type { Action, Block, GameEvent, InputEvent, ModeId, PieceType, Point, Rng, VanishedCell } from './types';
 
 export interface GameTiming {
   autoRepeatDelayMs: number;
@@ -43,15 +43,49 @@ export interface GameState {
   combo: number;
   finishReason: 'topOut' | 'goal' | null;
   mode: ModeId;
+  clearing: { cells: VanishedCell[]; ageMs: number } | null;
 }
 
 type FinishReason = 'topOut' | 'goal';
+
+interface ClearStage {
+  view: PlayfieldView | null;
+  cells: VanishedCell[];
+  during: GameEvent[];
+  after: GameEvent[];
+}
+
+interface Clearing {
+  stages: ClearStage[];
+  msLeft: number;
+  spawnAfter: boolean;
+}
+
+export const CLEAR_MS = 300;
 
 const COUNTDOWN_MS = 3000;
 const NEXT_QUEUE_LENGTH = 5;
 const SOFT_DROP_POINTS_PER_ROW = 1;
 const HARD_DROP_POINTS_PER_ROW = 2;
 const DIRECTION_DX: Record<Direction, number> = { left: -1, right: 1 };
+
+const STAGED_EVENTS: GameEvent['type'][] = ['vanish', 'bomb', 'colorPop'];
+const isStaged = (event: GameEvent): boolean => STAGED_EVENTS.includes(event.type);
+
+function stagesOf(events: GameEvent[]): ClearStage[] {
+  const stages: ClearStage[] = [];
+  for (const event of events) {
+    if (event.type === 'vanish') {
+      const view: PlayfieldView | null = event.board ? { kind: 'cells', grid: event.board } : null;
+      stages.push({ view, cells: event.cells, during: [], after: [] });
+    } else if (stages.length > 0) {
+      const stage = stages[stages.length - 1];
+      if (event.type === 'bomb') stage.after.push(event);
+      else stage.during.push(event);
+    }
+  }
+  return stages;
+}
 
 const isDirection = (action: Action): action is Direction => action === 'left' || action === 'right';
 const carriesThroughCountdown = (action: Action): boolean => isDirection(action) || action === 'softDrop';
@@ -75,6 +109,7 @@ export class Game {
   private readonly lockDelay = new LockDelay();
   private readonly gravity = new Gravity();
   private readonly heldThroughCountdown = new Set<Action>();
+  private clearing: Clearing | null = null;
 
   constructor(config: GameConfig) {
     this.mode = config.mode;
@@ -103,9 +138,10 @@ export class Game {
     if (this.status !== 'playing' || offeredMs <= 0) return;
     const playMs = Math.min(offeredMs, this.msUntilTimeGoal());
     this.elapsedMs += playMs;
-    this.advance(playMs);
-    if (this.status === 'playing') {
-      this.applyOutcome(this.playfield.tick(playMs, this.rng, this.active ? cellsOf(this.active) : []));
+    const freeMs = this.runClearing(playMs);
+    if (freeMs > 0) this.advance(freeMs);
+    if (freeMs > 0 && this.status === 'playing' && !this.clearing) {
+      this.applyOutcome(this.playfield.tick(freeMs, this.rng, this.active ? cellsOf(this.active) : []));
       this.settle();
     }
     if (this.status === 'playing' && this.msUntilTimeGoal() <= 0) this.finish('goal');
@@ -115,7 +151,7 @@ export class Game {
     return {
       status: this.status,
       countdownMs: this.countdownMs,
-      playfield: this.playfield.view(),
+      playfield: this.clearing?.stages[0].view ?? this.playfield.view(),
       active: this.active,
       ghost: this.active ? cellsOf(this.landed(this.active)) : null,
       hold: this.hold,
@@ -128,6 +164,7 @@ export class Game {
       combo: this.tally.combo,
       finishReason: this.finishReason,
       mode: this.mode.id,
+      clearing: this.clearing ? { cells: this.clearing.stages[0].cells, ageMs: CLEAR_MS - this.clearing.msLeft } : null,
     };
   }
 
@@ -308,7 +345,38 @@ export class Game {
     this.tally.pieceLocked();
     this.holdUsed = false;
     this.applyOutcome(outcome);
-    if (this.status === 'playing') this.spawn(this.takeNext());
+    if (this.status === 'playing' && !this.clearing) this.spawn(this.takeNext());
+  }
+
+  private runClearing(ms: number): number {
+    const clearing = this.clearing;
+    if (!clearing) return ms;
+    this.autoRepeat.charge(ms);
+    clearing.msLeft -= ms;
+    while (clearing.msLeft <= 0) {
+      const done = clearing.stages.shift() as ClearStage;
+      this.events.push(...done.after);
+      if (clearing.stages.length === 0) return this.endClearing(-clearing.msLeft);
+      clearing.msLeft += CLEAR_MS;
+      this.startStage(clearing.stages[0]);
+    }
+    return 0;
+  }
+
+  private beginClearing(stages: ClearStage[]): void {
+    this.clearing = { stages, msLeft: CLEAR_MS, spawnAfter: this.active === null };
+    this.startStage(stages[0]);
+  }
+
+  private startStage(stage: ClearStage): void {
+    this.events.push(...stage.during);
+  }
+
+  private endClearing(leftoverMs: number): number {
+    const spawnAfter = this.clearing?.spawnAfter ?? false;
+    this.clearing = null;
+    if (spawnAfter && this.status === 'playing') this.spawn(this.takeNext());
+    return leftoverMs;
   }
 
   private msUntilTimeGoal(): number {
@@ -319,10 +387,12 @@ export class Game {
   private applyOutcome(outcome: ClearOutcome | null): void {
     if (!outcome) return;
     const levelBefore = this.tally.level;
-    this.events.push(...this.tally.credit(outcome));
+    const stages = stagesOf(outcome.events.filter(isStaged));
+    this.events.push(...this.tally.credit({ ...outcome, events: outcome.events.filter((event) => !isStaged(event)) }));
     if (this.tally.level > levelBefore) this.gravity.quicken(this.tally.level);
     const goal = this.mode.goal;
-    if (goal.kind === 'lines' && this.tally.lines >= goal.lines) this.finish('goal');
+    if (goal.kind === 'lines' && this.tally.lines >= goal.lines) return this.finish('goal');
+    if (stages.length > 0) this.beginClearing(stages);
   }
 
   private finish(reason: FinishReason): void {

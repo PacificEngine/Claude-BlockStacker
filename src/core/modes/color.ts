@@ -1,7 +1,7 @@
 import { collapseColumns, fullRows, removeRows } from '../grid';
 import { cellsOf } from '../pieces';
 import type { ActivePiece } from '../pieces';
-import { CellPlayfield, rowCells, vanishedAt } from '../playfield';
+import { CellPlayfield, rowCells, vanishEvent } from '../playfield';
 import type { ClearOutcome } from '../playfield';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../types';
 import type { Block, GameEvent, Grid, PieceType, Point, Rng } from '../types';
@@ -28,6 +28,11 @@ export function decorateColor(_type: PieceType, rng: Rng): Block[] {
 }
 
 const byPosition = (a: Point, b: Point): number => a.y - b.y || a.x - b.x;
+
+function rowBeforeRemoval(removed: number[]): (cell: Point) => Point {
+  const kept = Array.from({ length: BOARD_HEIGHT }, (_, y) => y).filter((y) => !removed.includes(y));
+  return ({ x, y }) => ({ x, y: kept[y - removed.length] });
+}
 
 function colorGroups(grid: Grid): Point[][] {
   const seen = grid.map((row) => row.map(() => false));
@@ -74,12 +79,12 @@ export class ColorPlayfield extends CellPlayfield {
 
     for (let chain = 1; ; chain++) {
       const completed = fullRows(board);
-      const clearedRows = vanishedAt(board, rowCells(completed));
+      const before = board;
       board = removeRows(board, completed);
       const groups = colorGroups(board);
       if (completed.length === 0 && groups.length === 0) break;
-      const popped = vanishedAt(board, groups.flat().sort(byPosition));
-      events.push({ type: 'vanish', cells: [...clearedRows, ...popped] });
+      const popped = groups.flat().map(rowBeforeRemoval(completed)).sort(byPosition);
+      events.push(vanishEvent(before, [...rowCells(completed), ...popped]));
       if (chain === 1) firstPassRows = completed.length;
       rowsRemoved += completed.length;
       for (const group of groups) {
