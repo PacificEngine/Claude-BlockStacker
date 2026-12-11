@@ -55,12 +55,11 @@ describe('sand playfield', () => {
   it('clears a single-color path that reaches from wall to wall', () => {
     const playfield = new SandPlayfield();
     lockBottomBand(playfield, [1, 1, 1]);
-    expect(playfield.tick(ONE_SECOND_MS, createRng(1), [])).toEqual({
-      rows: 0,
-      lineCredit: 1,
-      bonus: 432,
-      events: [{ type: 'sandClear', grains: 432 }],
-    });
+    const outcome = playfield.tick(ONE_SECOND_MS, createRng(1), []);
+    expect(outcome).toMatchObject({ rows: 0, lineCredit: 1, bonus: 432 });
+    expect(outcome?.events[0]).toEqual({ type: 'sandClear', grains: 432 });
+    expect(outcome?.events[1]).toMatchObject({ type: 'vanish', cells: expect.arrayContaining([{ x: 0, y: 131, color: 1 }]) });
+    expect(outcome?.events[1].type === 'vanish' && outcome.events[1].cells).toHaveLength(432);
     expect(grainCount(playfield)).toBe(0);
   });
 

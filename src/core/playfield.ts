@@ -2,7 +2,7 @@ import { createGrid, fullRows, removeRows } from './grid';
 import { cellsOf } from './pieces';
 import type { ActivePiece } from './pieces';
 import { BOARD_HEIGHT, BOARD_WIDTH } from './types';
-import type { GameEvent, Grid, Point, Rng } from './types';
+import type { GameEvent, Grid, Point, Rng, VanishedCell } from './types';
 
 export interface ClearOutcome {
   rows: number;
@@ -20,6 +20,19 @@ export interface Playfield {
   lock(piece: ActivePiece): ClearOutcome | null;
   tick(dtMs: number, rng: Rng, solid: Point[]): ClearOutcome | null;
   view(): PlayfieldView;
+}
+
+export function vanishedAt(grid: Grid, cells: Point[]): VanishedCell[] {
+  const vanished: VanishedCell[] = [];
+  for (const { x, y } of cells) {
+    const block = grid[y][x];
+    if (block) vanished.push({ x, y, color: block.color });
+  }
+  return vanished;
+}
+
+export function rowCells(rows: number[]): Point[] {
+  return [...rows].sort((a, b) => a - b).flatMap((y) => Array.from({ length: BOARD_WIDTH }, (_, x) => ({ x, y })));
 }
 
 const outOfBounds = (cell: Point): boolean =>
@@ -40,7 +53,8 @@ export class CellPlayfield implements Playfield {
     const completed = fullRows(placed);
     this.grid = removeRows(placed, completed);
     if (completed.length === 0) return null;
-    return { rows: completed.length, lineCredit: completed.length, bonus: 0, events: [] };
+    const events: GameEvent[] = [{ type: 'vanish', cells: vanishedAt(placed, rowCells(completed)) }];
+    return { rows: completed.length, lineCredit: completed.length, bonus: 0, events };
   }
 
   tick(): ClearOutcome | null {

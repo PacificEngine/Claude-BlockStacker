@@ -39,6 +39,12 @@ export interface InputEvent {
 
 export type Rng = () => number;
 
+export interface VanishedCell {
+  x: number;
+  y: number;
+  color: number;
+}
+
 export type GameEvent =
   | { type: 'move' }
   | { type: 'rotate' }
@@ -47,7 +53,8 @@ export type GameEvent =
   | { type: 'hold' }
   | { type: 'clear'; rows: number }
   | { type: 'levelUp'; level: number }
-  | { type: 'bomb'; size: number }
+  | { type: 'bomb'; size: number; center: Point }
+  | { type: 'vanish'; cells: VanishedCell[] }
   | { type: 'sandClear'; grains: number }
   | { type: 'colorPop'; chain: number }
   | { type: 'finished'; reason: 'topOut' | 'goal' };
