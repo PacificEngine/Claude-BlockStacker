@@ -26,9 +26,9 @@ const withGrid = (grid: Grid): ModeRules => ({
   createPlayfield: () => new CellPlayfield(grid),
 });
 
-const afterCountdown = (mode: ModeRules = modeRules('marathon')) => {
+const started = (mode: ModeRules = modeRules('marathon')) => {
   const game = new Game({ mode, seed: SEED, timing: TIMING });
-  play(game, 3000);
+  tap(game, 'hold');
   return game;
 };
 
@@ -50,32 +50,18 @@ const cellAt = (game: Game, x: number, y: number) => {
 const eventTypes = (game: Game) => game.drainEvents().map((e) => e.type);
 
 describe('game', () => {
-  it('holds pieces back during the 3-2-1 countdown', () => {
+  it('waits for a press to start, without acting on that press', () => {
     const game = new Game({ mode: modeRules('marathon'), seed: SEED, timing: TIMING });
-    play(game, 1000);
-    tap(game, 'hardDrop');
-    expect(game.state.status).toBe('countdown');
-    expect(game.state.score).toBe(0);
+    play(game, 5000);
+    expect(game.state).toMatchObject({ status: 'ready', elapsedMs: 0 });
     expect(active(game).y).toBe(1);
-  });
-
-  it('acts on a key held through the countdown as soon as play begins', () => {
-    const game = new Game({ mode: modeRules('marathon'), seed: SEED, timing: TIMING });
-    play(game, 1000);
-    press(game, 'right');
-    play(game, 2000 + 155);
-    expect(active(game).x).toBe(3 + 4);
-  });
-
-  it('ignores a hard drop held through the countdown', () => {
-    const game = new Game({ mode: modeRules('marathon'), seed: SEED, timing: TIMING });
-    press(game, 'hardDrop');
-    play(game, 3000 + 10);
+    tap(game, 'hardDrop');
+    expect(game.state.status).toBe('playing');
     expect(eventTypes(game)).not.toContain('lock');
   });
 
   it('locks a resting piece only after the 500 ms grace period', () => {
-    const game = afterCountdown(withGrid(stackBelowSpawn()));
+    const game = started(withGrid(stackBelowSpawn()));
     play(game, 450);
     expect(eventTypes(game)).not.toContain('lock');
     play(game, 100);
@@ -83,7 +69,7 @@ describe('game', () => {
   });
 
   it('stops granting grace after 15 resets so a piece cannot stall forever', () => {
-    const game = afterCountdown(withGrid(stackBelowSpawn()));
+    const game = started(withGrid(stackBelowSpawn()));
     for (let reset = 1; reset <= 15; reset++) {
       play(game, 400);
       tap(game, reset % 2 === 1 ? 'left' : 'right');
@@ -99,7 +85,7 @@ describe('game', () => {
     const grid = createGrid();
     grid[18][3] = { color: 0, bomb: false };
     fill(grid, 19, [5]);
-    const game = afterCountdown(withGrid(grid));
+    const game = started(withGrid(grid));
     press(game, 'softDrop');
     play(game, 850);
     release(game, 'softDrop');
@@ -117,7 +103,7 @@ describe('game', () => {
   });
 
   it('slides a held direction after the auto-repeat delay', () => {
-    const game = afterCountdown();
+    const game = started();
     press(game, 'right');
     play(game, 155);
     expect(active(game).x).toBe(3 + 4);
@@ -133,7 +119,7 @@ describe('game', () => {
       seed: SEED,
       timing: { autoRepeatDelayMs: 130, autoRepeatIntervalMs: 0 },
     });
-    play(game, 3000);
+    tap(game, 'hold');
     press(game, 'right');
     play(game, 150);
     press(game, 'softDrop');
@@ -142,7 +128,7 @@ describe('game', () => {
   });
 
   it('keeps sliding the next piece while the key stays held', () => {
-    const game = afterCountdown();
+    const game = started();
     press(game, 'right');
     play(game, 300);
     tap(game, 'hardDrop');
@@ -152,7 +138,7 @@ describe('game', () => {
   });
 
   it('obeys the latest of left and right, falling back on release', () => {
-    const game = afterCountdown();
+    const game = started();
     press(game, 'left');
     press(game, 'right');
     play(game, 160);
@@ -163,7 +149,7 @@ describe('game', () => {
   });
 
   it('soft drops at 20 times gravity so the fall stays controllable', () => {
-    const game = afterCountdown();
+    const game = started();
     press(game, 'softDrop');
     play(game, 525);
     expect(active(game).y).toBe(1 + 10);
@@ -171,7 +157,7 @@ describe('game', () => {
   });
 
   it('scores a hard drop at 2 per row and locks immediately', () => {
-    const game = afterCountdown();
+    const game = started();
     tap(game, 'hardDrop');
     expect(game.state.score).toBe(2 * 19);
     expect(eventTypes(game)).toEqual(['hardDrop', 'lock']);
@@ -179,7 +165,7 @@ describe('game', () => {
   });
 
   it('lets hold swap only once per piece', () => {
-    const game = afterCountdown();
+    const game = started();
     const first = active(game).type;
     const second = game.state.next[0].type;
     tap(game, 'hold');
@@ -191,7 +177,7 @@ describe('game', () => {
   it('clears a full row and awards points by level', () => {
     const grid = createGrid();
     fill(grid, 21, [4, 5]);
-    const game = afterCountdown(withGrid(grid));
+    const game = started(withGrid(grid));
     tap(game, 'hardDrop');
     expect(game.state.lines).toBe(1);
     expect(game.state.score).toBe(100 * 1 + 2 * 19);
@@ -202,7 +188,7 @@ describe('game', () => {
     const grid = createGrid();
     fill(grid, 21, [4, 5]);
     grid[20][9] = { color: 0, bomb: false };
-    const game = afterCountdown(withGrid(grid));
+    const game = started(withGrid(grid));
     tap(game, 'hardDrop');
     play(game, CLEAR_MS - 20);
     expect(game.state.active).toBeNull();
@@ -215,7 +201,7 @@ describe('game', () => {
   it('moves the next piece at once when a direction was held through the blink', () => {
     const grid = createGrid();
     fill(grid, 21, [4, 5]);
-    const game = afterCountdown(withGrid(grid));
+    const game = started(withGrid(grid));
     tap(game, 'hardDrop');
     press(game, 'left');
     play(game, CLEAR_MS + 5);
@@ -227,7 +213,7 @@ describe('game', () => {
     fill(grid, 19, [3, 4, 5, 6]);
     fill(grid, 20, [3, 4, 5, 6]);
     fill(grid, 21, [4, 5]);
-    const game = afterCountdown(withGrid(grid));
+    const game = started(withGrid(grid));
     tap(game, 'hardDrop');
     play(game, CLEAR_MS);
     tap(game, 'hardDrop');
@@ -243,7 +229,7 @@ describe('game', () => {
         return rows === 0 ? null : { rows, lineCredit: rows, bonus: 0, events: [] };
       }
     }
-    const game = afterCountdown({ ...modeRules('marathon'), createPlayfield: () => new ScriptedPlayfield() });
+    const game = started({ ...modeRules('marathon'), createPlayfield: () => new ScriptedPlayfield() });
     tap(game, 'hardDrop');
     tap(game, 'hardDrop');
     tap(game, 'hardDrop');
@@ -251,7 +237,7 @@ describe('game', () => {
   });
 
   it('ends the game when a new piece cannot spawn', () => {
-    const game = afterCountdown(withGrid(stackBelowSpawn()));
+    const game = started(withGrid(stackBelowSpawn()));
     tap(game, 'hardDrop');
     expect(game.state.status).toBe('finished');
     expect(game.state.finishReason).toBe('topOut');
@@ -259,7 +245,7 @@ describe('game', () => {
   });
 
   it('freezes gravity and the clock while paused', () => {
-    const game = afterCountdown();
+    const game = started();
     const elapsedAtPause = game.state.elapsedMs;
     tap(game, 'pause');
     play(game, 5000);
@@ -274,7 +260,7 @@ describe('game', () => {
   it('finishes a sprint the moment the goal line clears', () => {
     const grid = createGrid();
     fill(grid, 21, [4, 5]);
-    const game = afterCountdown({
+    const game = started({
       ...modeRules('sprint'),
       goal: { kind: 'lines', lines: 1 },
       createPlayfield: () => new CellPlayfield(grid),
@@ -292,7 +278,7 @@ describe('game', () => {
         return null;
       }
     }
-    const game = afterCountdown({ ...modeRules('ultra'), createPlayfield: () => new BottomlessPlayfield() });
+    const game = started({ ...modeRules('ultra'), createPlayfield: () => new BottomlessPlayfield() });
     play(game, 179000);
     expect(game.state.status).toBe('playing');
     play(game, 2000);

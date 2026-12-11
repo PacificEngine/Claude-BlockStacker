@@ -93,9 +93,11 @@ export interface EffectsFrame {
   bursts: Burst[];
   nowMs: number;
   reducedMotion: boolean;
+  startPrompt: string;
 }
 
-const COUNTDOWN_SIZE = 4;
+const START_PROMPT_MAX_SIZE = 1;
+const START_PROMPT_FILL = 0.85;
 const LETTER_SPACING_NONE = '0px';
 
 const blockStyle: BlockStyle = { ghost: false, bomb: false, level: 1, elapsedMs: 0 };
@@ -397,15 +399,17 @@ function drawPanelContent(ctx: CanvasRenderingContext2D, state: GameState, theme
   else drawSidePanel(ctx, state, theme, layout, palette);
 }
 
-function drawCountdown(ctx: CanvasRenderingContext2D, state: GameState, theme: Theme, layout: Layout): void {
-  const digit = Math.ceil(state.countdownMs / MS_PER_SECOND);
-  if (digit <= 0) return;
+function drawStartPrompt(ctx: CanvasRenderingContext2D, text: string, theme: Theme, layout: Layout): void {
+  const prompt = theme.panelText.uppercase ? text.toUpperCase() : text;
   const { board, cell } = layout;
-  setFont(ctx, theme, theme.panelText.numberWeight, COUNTDOWN_SIZE * cell);
+  const maxSize = START_PROMPT_MAX_SIZE * cell;
+  setFont(ctx, theme, theme.panelText.numberWeight, maxSize);
+  const fitted = Math.min(maxSize, (maxSize * board.width * START_PROMPT_FILL) / ctx.measureText(prompt).width);
+  setFont(ctx, theme, theme.panelText.numberWeight, fitted);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = theme.cssVars['--accent'];
-  ctx.fillText(`${digit}`, board.x + board.width / 2, board.y + board.height / 2);
+  ctx.fillText(prompt, board.x + board.width / 2, board.y + board.height / 2);
 }
 
 export function render(
@@ -429,6 +433,6 @@ export function render(
   drawBursts(ctx, frame, theme, layout);
   theme.drawPanel(ctx, layout.panel);
   drawPanelContent(ctx, state, theme, layout, palette);
-  if (state.status === 'countdown') drawCountdown(ctx, state, theme, layout);
+  if (state.status === 'ready') drawStartPrompt(ctx, frame.startPrompt, theme, layout);
   theme.drawOverlay?.(ctx, width, height);
 }

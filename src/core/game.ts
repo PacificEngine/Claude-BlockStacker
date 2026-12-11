@@ -5,7 +5,7 @@ import type { ActivePiece } from './pieces';
 import type { ClearOutcome, Playfield, PlayfieldView } from './playfield';
 import { createRng } from './rng';
 import { Tally } from './tally';
-import { AutoRepeat, Gravity, LockDelay, isDue } from './timers';
+import { AutoRepeat, Gravity, LockDelay } from './timers';
 import type { Direction } from './timers';
 import type { Action, Block, GameEvent, InputEvent, ModeId, PieceType, Point, Rng, VanishedCell } from './types';
 
@@ -20,7 +20,7 @@ export interface GameConfig {
   timing: GameTiming;
 }
 
-export type GameStatus = 'countdown' | 'playing' | 'paused' | 'finished';
+export type GameStatus = 'ready' | 'playing' | 'paused' | 'finished';
 
 export interface QueuedPiece {
   type: PieceType;
@@ -29,7 +29,6 @@ export interface QueuedPiece {
 
 export interface GameState {
   status: GameStatus;
-  countdownMs: number;
   playfield: PlayfieldView;
   active: ActivePiece | null;
   ghost: Point[] | null;
@@ -63,7 +62,6 @@ interface Clearing {
 
 export const CLEAR_MS = 300;
 
-const COUNTDOWN_MS = 3000;
 const NEXT_QUEUE_LENGTH = 5;
 const SOFT_DROP_POINTS_PER_ROW = 1;
 const HARD_DROP_POINTS_PER_ROW = 2;
@@ -88,7 +86,6 @@ function stagesOf(events: GameEvent[]): ClearStage[] {
 }
 
 const isDirection = (action: Action): action is Direction => action === 'left' || action === 'right';
-const carriesThroughCountdown = (action: Action): boolean => isDirection(action) || action === 'softDrop';
 
 export class Game {
   private readonly mode: ModeRules;
@@ -97,8 +94,7 @@ export class Game {
   private readonly playfield: Playfield;
   private readonly queue: QueuedPiece[] = [];
   private events: GameEvent[] = [];
-  private status: GameStatus = 'countdown';
-  private countdownMs = COUNTDOWN_MS;
+  private status: GameStatus = 'ready';
   private active: ActivePiece | null = null;
   private hold: QueuedPiece | null = null;
   private holdUsed = false;
@@ -108,7 +104,6 @@ export class Game {
   private readonly autoRepeat: AutoRepeat;
   private readonly lockDelay = new LockDelay();
   private readonly gravity = new Gravity();
-  private readonly heldThroughCountdown = new Set<Action>();
   private clearing: Clearing | null = null;
 
   constructor(config: GameConfig) {
@@ -124,19 +119,19 @@ export class Game {
   }
 
   handle(event: InputEvent): void {
-    if (!event.pressed) {
-      this.heldThroughCountdown.delete(event.action);
-      return this.release(event.action);
-    }
+    if (!event.pressed) return this.release(event.action);
     if (event.action === 'pause') return this.togglePause();
-    if (this.status === 'countdown' && carriesThroughCountdown(event.action)) this.heldThroughCountdown.add(event.action);
+    if (this.status === 'ready') return this.begin();
     if (this.status === 'playing') this.press(event.action);
   }
 
+  begin(): void {
+    if (this.status === 'ready') this.status = 'playing';
+  }
+
   update(dtMs: number): void {
-    const offeredMs = this.status === 'countdown' ? this.runCountdown(dtMs) : dtMs;
-    if (this.status !== 'playing' || offeredMs <= 0) return;
-    const playMs = Math.min(offeredMs, this.msUntilTimeGoal());
+    if (this.status !== 'playing') return;
+    const playMs = Math.min(dtMs, this.msUntilTimeGoal());
     this.elapsedMs += playMs;
     const freeMs = this.runClearing(playMs);
     if (freeMs > 0) this.advance(freeMs);
@@ -150,7 +145,6 @@ export class Game {
   get state(): GameState {
     return {
       status: this.status,
-      countdownMs: this.countdownMs,
       playfield: this.clearing?.stages[0].view ?? this.playfield.view(),
       active: this.active,
       ghost: this.active ? cellsOf(this.landed(this.active)) : null,
@@ -184,21 +178,6 @@ export class Game {
   private takeNext(): QueuedPiece {
     this.queue.push(this.deal());
     return this.queue.shift() as QueuedPiece;
-  }
-
-  private runCountdown(dtMs: number): number {
-    this.countdownMs -= dtMs;
-    if (!isDue(this.countdownMs)) return 0;
-    const leftoverMs = Math.max(0, -this.countdownMs);
-    this.countdownMs = 0;
-    this.status = 'playing';
-    this.pressHeldKeys();
-    return leftoverMs;
-  }
-
-  private pressHeldKeys(): void {
-    for (const action of this.heldThroughCountdown) this.press(action);
-    this.heldThroughCountdown.clear();
   }
 
   private togglePause(): void {

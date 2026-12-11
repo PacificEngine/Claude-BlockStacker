@@ -32,6 +32,8 @@ export { FIXED_STEP_MS, MAX_FRAME_MS, stepsFor } from './loop';
 type ScreenId = 'menu' | 'settings' | 'highScores' | 'game';
 
 const MUTE_CODE = 'KeyM';
+const PRESS_TO_START = 'Press any key to start';
+const TAP_TO_START = 'Tap to start';
 const BACK_CODE = 'Escape';
 const PAUSE_PRESS: InputEvent = { action: 'pause', pressed: true };
 const NO_BINDINGS: Record<Action, string[]> = {
@@ -116,6 +118,7 @@ class App {
     window.addEventListener('pointerdown', () => this.unlockAudio(), true);
     window.addEventListener('pointerdown', (event) => this.onPointerDown(event), true);
     window.addEventListener('blur', () => this.touchPads.releaseAll());
+    this.canvas.addEventListener('pointerdown', () => this.beginGame());
     document.documentElement.toggleAttribute('data-touch', this.touchMode);
     window.addEventListener('keydown', (event) => this.onKeyDown(event));
     document.addEventListener('visibilitychange', () => this.onVisibilityChange());
@@ -147,6 +150,7 @@ class App {
       bursts: this.effects.active(state.elapsedMs),
       nowMs: state.elapsedMs,
       reducedMotion: this.reducedMotion.matches,
+      startPrompt: this.touchMode ? TAP_TO_START : PRESS_TO_START,
     });
     this.syncStatus(state);
   }
@@ -179,6 +183,7 @@ class App {
   private route(event: InputEvent): void {
     if (!this.gameKeysActive()) return;
     if (this.status === 'paused' && event.pressed && event.action !== 'pause') return;
+    if (this.status === 'ready' && event.pressed) return this.beginGame();
     this.inputQueue.push(event);
   }
 
@@ -306,6 +311,7 @@ class App {
 
   private onKeyDown(event: KeyboardEvent): void {
     if (event.code === MUTE_CODE && !event.repeat && !isTextField(event.target)) return this.toggleMute();
+    if (!event.metaKey && !event.ctrlKey && !event.altKey) this.beginGame();
     if (event.code === BACK_CODE && (this.screen === 'settings' || this.screen === 'highScores')) this.showMenu();
   }
 
@@ -316,6 +322,10 @@ class App {
     this.syncStatus(this.game.state);
   }
 
+  private beginGame(): void {
+    if (this.screen === 'game' && this.status === 'ready') this.game?.begin();
+  }
+
   private onPointerDown(event: PointerEvent): void {
     if (event.pointerType !== 'touch' || this.touchMode) return;
     this.touchMode = true;
@@ -324,7 +334,7 @@ class App {
   }
 
   private syncTouchPads(): void {
-    const playing = this.screen === 'game' && (this.status === 'countdown' || this.status === 'playing');
+    const playing = this.screen === 'game' && (this.status === 'ready' || this.status === 'playing');
     document.documentElement.toggleAttribute('data-playing', playing);
     this.pauseButton.hidden = this.status !== 'playing';
     if (!playing) this.touchPads.releaseAll();
