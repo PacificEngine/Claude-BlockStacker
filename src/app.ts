@@ -8,6 +8,7 @@ import { modeRules } from './core/modes';
 import type { Action, InputEvent, ModeId } from './core/types';
 import { createGamepadPoller } from './input/gamepad';
 import { attachKeyboard } from './input/keyboard';
+import { TOUCH_RESERVE, createTouchPads } from './input/touch';
 import { FIXED_STEP_MS, stepsFor } from './loop';
 import { Effects } from './render/effects';
 import { computeLayout } from './render/layout';
@@ -80,6 +81,9 @@ class App {
   private readonly effects = new Effects();
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly gamepad = createGamepadPoller((event) => this.route(event));
+  private readonly touchPads = createTouchPads((event) => this.route(event));
+  private readonly pauseButton: HTMLButtonElement;
+  private touchMode = window.matchMedia('(pointer: coarse)').matches;
   private screen: ScreenId = 'menu';
   private game: Game | null = null;
   private mode: ModeId = 'marathon';
@@ -100,7 +104,8 @@ class App {
     root.append(this.canvas);
     this.screens = new Screens(root);
     this.muteButton = button('', () => this.onMuteButton(), 'button mute-button');
-    root.append(this.muteButton);
+    this.pauseButton = button('Pause', () => this.route(PAUSE_PRESS), 'button touch-pause');
+    root.append(this.touchPads.root, this.pauseButton, this.muteButton);
   }
 
   start(): void {
@@ -109,6 +114,9 @@ class App {
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('keydown', () => this.unlockAudio(), true);
     window.addEventListener('pointerdown', () => this.unlockAudio(), true);
+    window.addEventListener('pointerdown', (event) => this.onPointerDown(event), true);
+    window.addEventListener('blur', () => this.touchPads.releaseAll());
+    document.documentElement.toggleAttribute('data-touch', this.touchMode);
     window.addEventListener('keydown', (event) => this.onKeyDown(event));
     document.addEventListener('visibilitychange', () => this.onVisibilityChange());
     attachKeyboard(window, () => (this.gameKeysActive() ? this.settings.bindings : NO_BINDINGS), (event) => this.route(event));
@@ -147,6 +155,7 @@ class App {
     const previous = this.status;
     if (state.status === previous) return;
     this.status = state.status;
+    this.syncTouchPads();
     if (state.status === 'paused') return this.showPause();
     if (previous === 'paused') this.hidePause();
     if (state.status === 'finished') this.finishGame(state);
@@ -190,6 +199,7 @@ class App {
     this.accumulatorMs = 0;
     this.screen = 'game';
     this.screens.hide();
+    this.syncTouchPads();
     this.startMusic();
   }
 
@@ -226,6 +236,7 @@ class App {
     this.musicPending = false;
     this.game = null;
     this.status = null;
+    this.syncTouchPads();
     this.inputQueue.length = 0;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
@@ -305,6 +316,20 @@ class App {
     this.syncStatus(this.game.state);
   }
 
+  private onPointerDown(event: PointerEvent): void {
+    if (event.pointerType !== 'touch' || this.touchMode) return;
+    this.touchMode = true;
+    document.documentElement.toggleAttribute('data-touch', true);
+    this.resize();
+  }
+
+  private syncTouchPads(): void {
+    const playing = this.screen === 'game' && (this.status === 'countdown' || this.status === 'playing');
+    document.documentElement.toggleAttribute('data-playing', playing);
+    this.pauseButton.hidden = this.status !== 'playing';
+    if (!playing) this.touchPads.releaseAll();
+  }
+
   private resize(): void {
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;
@@ -312,7 +337,7 @@ class App {
     this.canvas.width = Math.round(width * dpr);
     this.canvas.height = Math.round(height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.layout = computeLayout(width, height);
+    this.layout = computeLayout(width, height, this.touchMode ? TOUCH_RESERVE : undefined);
   }
 }
 

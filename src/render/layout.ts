@@ -57,6 +57,23 @@ function stacked(width: number, height: number): Layout {
   };
 }
 
-export function computeLayout(width: number, height: number): Layout {
-  return height > width ? stacked(width, height) : sideBySide(width, height);
+export interface Reserve {
+  top: number;
+  bottom: number;
+  sides: number;
+}
+
+const NO_RESERVE: Reserve = { top: 0, bottom: 0, sides: 0 };
+
+const shifted = (rect: Rect, dx: number, dy: number): Rect => ({ ...rect, x: rect.x + dx, y: rect.y + dy });
+
+const offset = (layout: Layout, dx: number, dy: number): Layout => ({
+  ...layout,
+  board: shifted(layout.board, dx, dy),
+  panel: shifted(layout.panel, dx, dy),
+});
+
+export function computeLayout(width: number, height: number, reserve: Reserve = NO_RESERVE): Layout {
+  if (height >= width) return offset(stacked(width, Math.max(0, height - reserve.top - reserve.bottom)), 0, reserve.top);
+  return offset(sideBySide(Math.max(0, width - 2 * reserve.sides), height), reserve.sides, 0);
 }
