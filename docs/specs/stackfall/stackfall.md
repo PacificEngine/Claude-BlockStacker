@@ -67,11 +67,14 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - Adding a theme means adding one theme definition. No game logic changes.
 
 **Clear animations**
-- Blocks removed by a clear blink: they flash white twice, then fade, over 400 ms. Cleared rows, popped Color squares and cleared Sand grains all blink.
-- A bomb shows an orange burst over its exact blast area. It grows from the bomb's square, fills the area, then fades, over 400 ms. Each bomb in a chain gets its own burst. Each theme draws the burst in its own style, but it is always orange.
-- Animations never delay play (per the player). The board collapses and the next piece spawns at once; the animations play over the board and do not change scoring or timing.
+- Blocks removed by a clear blink: they flash white twice over 300 ms. Cleared rows, popped Color squares and cleared Sand grains all blink.
+- Nothing falls until the blink ends (per the player). For those 300 ms the board holds still: the blocks above stay put, Sand stops flowing, the falling piece (Sand) freezes, and the next piece waits. Then the board collapses and the next piece spawns.
+- A clear that resolves in steps (a Color chain, or Bomb rows that fill after a blast) blinks once per step, 300 ms each, showing the board as it was before that step.
+- A bomb shows an orange burst over its exact blast area once its row has blinked. It grows from the bomb's square, fills the area, then fades, over 400 ms, while play carries on. Each bomb in a chain gets its own burst. Each theme draws the burst in its own style, but it is always orange.
+- Score, lines and level are credited when the piece locks. A clear that reaches the Sprint goal ends the game at once, with no blink.
+- Held left or right during the blink still counts, so the next piece moves as soon as it appears.
 - When the device asks for reduced motion, the blink and the burst become a single fade with no flashing.
-- Trap: the board reports what vanished as `vanish` events and where bombs went off on `bomb` events, in the board's own units. Sand reports grain positions, not cell positions.
+- Trap: the board reports each clear step as a `vanish` event with the removed cells and a snapshot of the board without them, in the board's own units (Sand reports grain positions and no snapshot). The game holds on each step for `CLEAR_MS`, and it sends `bomb` and `colorPop` events when their step starts or ends, not at lock.
 
 **Music and sound**
 - Specified in [`./music.md`](./music.md).

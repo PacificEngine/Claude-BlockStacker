@@ -1,14 +1,17 @@
-import type { GameEvent, Point, VanishedCell } from '../core/types';
+import { CLEAR_MS } from '../core/game';
+import type { GameEvent, Point } from '../core/types';
 import type { Rect } from './layout';
 
-export const EFFECT_MS = 400;
+export const BURST_MS = 400;
 
-const FLASH_MS = 100;
+const BLINK_PHASE_MS = CLEAR_MS / 4;
 const BURST_GROW_MS = 150;
 
-export type Effect =
-  | { kind: 'blink'; startedAt: number; cells: VanishedCell[] }
-  | { kind: 'burst'; startedAt: number; center: Point; side: number };
+export interface Burst {
+  startedAt: number;
+  center: Point;
+  side: number;
+}
 
 export interface BlinkLook {
   flash: boolean;
@@ -21,22 +24,23 @@ export interface BurstLook {
 }
 
 export class Effects {
-  private effects: Effect[] = [];
+  private bursts: Burst[] = [];
 
   add(events: GameEvent[], nowMs: number): void {
     for (const event of events) {
-      if (event.type === 'vanish') this.effects.push({ kind: 'blink', startedAt: nowMs, cells: event.cells });
-      if (event.type === 'bomb') this.effects.push({ kind: 'burst', startedAt: nowMs, center: event.center, side: event.size });
+      if (event.type === 'bomb') this.bursts.push({ startedAt: nowMs, center: event.center, side: event.size });
     }
   }
 
-  active(nowMs: number): Effect[] {
-    this.effects = this.effects.filter((effect) => nowMs - effect.startedAt < EFFECT_MS);
-    return this.effects;
+  active(nowMs: number): Burst[] {
+    if (this.bursts.some((burst) => nowMs - burst.startedAt >= BURST_MS)) {
+      this.bursts = this.bursts.filter((burst) => nowMs - burst.startedAt < BURST_MS);
+    }
+    return this.bursts;
   }
 
   clear(): void {
-    this.effects = [];
+    this.bursts = [];
   }
 }
 
@@ -49,14 +53,12 @@ export function coreOf(area: Rect, ratio: number): Rect {
 const easeOut = (t: number): number => 1 - (1 - t) * (1 - t);
 
 export function blinkLook(ageMs: number, reducedMotion: boolean): BlinkLook {
-  if (reducedMotion) return { flash: false, alpha: 1 - ageMs / EFFECT_MS };
-  const phase = Math.floor(ageMs / FLASH_MS);
-  const fading = phase >= 3 ? 1 - (ageMs - 3 * FLASH_MS) / FLASH_MS : 1;
-  return { flash: phase % 2 === 0 && phase < 3, alpha: fading };
+  if (reducedMotion) return { flash: false, alpha: 1 - ageMs / CLEAR_MS };
+  return { flash: Math.floor(ageMs / BLINK_PHASE_MS) % 2 === 0, alpha: 1 };
 }
 
 export function burstLook(ageMs: number, reducedMotion: boolean): BurstLook {
-  if (reducedMotion) return { scale: 1, alpha: 1 - ageMs / EFFECT_MS };
+  if (reducedMotion) return { scale: 1, alpha: 1 - ageMs / BURST_MS };
   if (ageMs < BURST_GROW_MS) return { scale: easeOut(ageMs / BURST_GROW_MS), alpha: 1 };
-  return { scale: 1, alpha: 1 - (ageMs - BURST_GROW_MS) / (EFFECT_MS - BURST_GROW_MS) };
+  return { scale: 1, alpha: 1 - (ageMs - BURST_GROW_MS) / (BURST_MS - BURST_GROW_MS) };
 }

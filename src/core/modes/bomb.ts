@@ -1,7 +1,7 @@
 import { collapseColumns, fullRows, removeRows } from '../grid';
 import { cellsOf } from '../pieces';
 import type { ActivePiece } from '../pieces';
-import { CellPlayfield, rowCells, vanishedAt } from '../playfield';
+import { CellPlayfield, rowCells, vanishEvent } from '../playfield';
 import type { ClearOutcome } from '../playfield';
 import { BOARD_HEIGHT, BOARD_WIDTH, PIECE_TYPES } from '../types';
 import type { Block, GameEvent, Grid, PieceType, Point, Rng } from '../types';
@@ -61,7 +61,7 @@ function resolvePass(grid: Grid, completed: number[], resolution: Resolution): G
   const stuckRows = fullRows(grid).length - completed.length;
   const side = blastSide(completed.length, stuckRows);
   const queue = bombCentersAfterCollapse(grid, completed);
-  resolution.events.push({ type: 'vanish', cells: vanishedAt(grid, rowCells(completed)) });
+  resolution.events.push(vanishEvent(grid, rowCells(completed)));
   const board = removeRows(grid, completed);
   resolution.rowsRemoved += completed.length;
   while (queue.length > 0) {

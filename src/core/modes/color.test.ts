@@ -30,7 +30,7 @@ describe('color playfield', () => {
   it('pops four touching squares of one color', () => {
     const playfield = new ColorPlayfield();
     const outcome = playfield.lock(pieceOf([1, 1, 1, 1]));
-    expect(outcome).toEqual({
+    expect(outcome).toMatchObject({
       rows: 0,
       lineCredit: 0,
       bonus: 40,

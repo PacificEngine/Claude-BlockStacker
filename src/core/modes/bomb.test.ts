@@ -48,7 +48,7 @@ describe('bomb playfield', () => {
     );
     const outcome = playfield.lock(completingPiece(true));
     const grid = gridOf(playfield);
-    expect(outcome).toEqual({
+    expect(outcome).toMatchObject({
       rows: 1,
       lineCredit: 1,
       bonus: 50,

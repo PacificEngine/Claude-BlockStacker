@@ -121,10 +121,10 @@ class App {
     const frameMs = this.lastFrameAt === null ? 0 : now - this.lastFrameAt;
     this.lastFrameAt = now;
     this.gamepad.poll();
-    if (this.game) this.runGame(this.game, frameMs, now);
+    if (this.game) this.runGame(this.game, frameMs);
   };
 
-  private runGame(game: Game, frameMs: number, now: number): void {
+  private runGame(game: Game, frameMs: number): void {
     for (const event of this.inputQueue) game.handle(event);
     this.inputQueue.length = 0;
     const { steps, remainder } = stepsFor(this.accumulatorMs, frameMs);
@@ -132,12 +132,12 @@ class App {
     for (let step = 0; step < steps; step++) game.update(FIXED_STEP_MS);
     const events = game.drainEvents();
     for (const event of oneMoveSoundPerFrame(events)) playSfx(this.synth, event);
-    this.effects.add(events, now);
     const state = game.state;
+    this.effects.add(events, state.elapsedMs);
     this.music.setIntensity(intensityOf(state));
     render(this.ctx, state, this.theme, this.layout, this.settings.ghost, {
-      effects: this.effects.active(now),
-      nowMs: now,
+      bursts: this.effects.active(state.elapsedMs),
+      nowMs: state.elapsedMs,
       reducedMotion: this.reducedMotion.matches,
     });
     this.syncStatus(state);
