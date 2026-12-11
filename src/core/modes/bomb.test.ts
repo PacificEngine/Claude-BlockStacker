@@ -16,6 +16,8 @@ const fillRow = (grid: Grid, y: number, from: number): void => {
   for (let x = from; x < 10; x++) grid[y][x] = block();
 };
 
+const bottomRow = Array.from({ length: 10 }, (_, x) => ({ x, y: 21, color: 0 }));
+
 const completingPiece = (bombOnFirst: boolean): ActivePiece => ({
   type: 'I',
   rotation: 0,
@@ -50,7 +52,10 @@ describe('bomb playfield', () => {
       rows: 1,
       lineCredit: 1,
       bonus: 50,
-      events: [{ type: 'bomb', size: 3 }],
+      events: [
+        { type: 'vanish', cells: bottomRow },
+        { type: 'bomb', size: 3, center: { x: 0, y: 21 } },
+      ],
     });
     expect([grid[21][0], grid[21][1], grid[21][2]]).toEqual([null, null, block()]);
   });
@@ -63,7 +68,7 @@ describe('bomb playfield', () => {
         fillRow(g, 19, 0);
       }),
     );
-    expect(playfield.lock(completingPiece(true))?.events).toEqual([{ type: 'bomb', size: 5 }]);
+    expect(playfield.lock(completingPiece(true))?.events).toContainEqual({ type: 'bomb', size: 5, center: { x: 0, y: 21 } });
   });
 
   it('caps the blast at 8x8', () => {
@@ -88,7 +93,7 @@ describe('bomb playfield', () => {
       }),
     );
     const outcome = playfield.lock(completingPiece(true));
-    expect(outcome?.events).toHaveLength(2);
+    expect(outcome?.events.filter((event) => event.type === 'bomb')).toHaveLength(2);
     expect(gridOf(playfield)[21][2]).toBeNull();
   });
 

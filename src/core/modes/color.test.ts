@@ -34,7 +34,10 @@ describe('color playfield', () => {
       rows: 0,
       lineCredit: 0,
       bonus: 40,
-      events: [{ type: 'colorPop', chain: 1 }],
+      events: [
+        { type: 'vanish', cells: [0, 1, 2, 3].map((x) => ({ x, y: 21, color: 1 })) },
+        { type: 'colorPop', chain: 1 },
+      ],
     });
     expect(gridOf(playfield)[21].every((cell) => cell === null)).toBe(true);
   });
@@ -50,7 +53,7 @@ describe('color playfield', () => {
     );
     const outcome = playfield.lock(pieceOf([1, 1, 1, 1]));
     expect(outcome?.bonus).toBe(40 + 80);
-    expect(outcome?.events).toEqual([
+    expect(outcome?.events.filter((event) => event.type === 'colorPop')).toEqual([
       { type: 'colorPop', chain: 1 },
       { type: 'colorPop', chain: 2 },
     ]);
@@ -63,11 +66,6 @@ describe('color playfield', () => {
         for (let x = 4; x < 10; x++) g[21][x] = block(x % 2 === 0 ? 2 : 3);
       }),
     );
-    expect(playfield.lock(pieceOf([0, 1, 0, 1]))).toEqual({
-      rows: 1,
-      lineCredit: 1,
-      bonus: 0,
-      events: [],
-    });
+    expect(playfield.lock(pieceOf([0, 1, 0, 1]))).toMatchObject({ rows: 1, lineCredit: 1, bonus: 0 });
   });
 });

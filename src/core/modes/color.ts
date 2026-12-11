@@ -1,7 +1,7 @@
 import { collapseColumns, fullRows, removeRows } from '../grid';
 import { cellsOf } from '../pieces';
 import type { ActivePiece } from '../pieces';
-import { CellPlayfield } from '../playfield';
+import { CellPlayfield, rowCells, vanishedAt } from '../playfield';
 import type { ClearOutcome } from '../playfield';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../types';
 import type { Block, GameEvent, Grid, PieceType, Point, Rng } from '../types';
@@ -26,6 +26,8 @@ export function decorateColor(_type: PieceType, rng: Rng): Block[] {
     bomb: false,
   }));
 }
+
+const byPosition = (a: Point, b: Point): number => a.y - b.y || a.x - b.x;
 
 function colorGroups(grid: Grid): Point[][] {
   const seen = grid.map((row) => row.map(() => false));
@@ -66,20 +68,23 @@ export class ColorPlayfield extends CellPlayfield {
 
     let firstPassRows = 0;
     let rowsRemoved = 0;
-    let popped = 0;
+    let poppedSquares = 0;
     let bonus = 0;
     const events: GameEvent[] = [];
 
     for (let chain = 1; ; chain++) {
       const completed = fullRows(board);
+      const clearedRows = vanishedAt(board, rowCells(completed));
       board = removeRows(board, completed);
       const groups = colorGroups(board);
       if (completed.length === 0 && groups.length === 0) break;
+      const popped = vanishedAt(board, groups.flat().sort(byPosition));
+      events.push({ type: 'vanish', cells: [...clearedRows, ...popped] });
       if (chain === 1) firstPassRows = completed.length;
       rowsRemoved += completed.length;
       for (const group of groups) {
         for (const { x, y } of group) board[y][x] = null;
-        popped += group.length;
+        poppedSquares += group.length;
         bonus += POP_POINTS_PER_SQUARE * group.length * chain;
         events.push({ type: 'colorPop', chain });
       }
@@ -87,8 +92,8 @@ export class ColorPlayfield extends CellPlayfield {
     }
 
     this.grid = board;
-    if (rowsRemoved === 0 && popped === 0) return null;
-    const squares = this.carriedSquares + popped;
+    if (rowsRemoved === 0 && poppedSquares === 0) return null;
+    const squares = this.carriedSquares + poppedSquares;
     this.carriedSquares = squares % SQUARES_PER_LINE;
     return {
       rows: Math.min(firstPassRows, MAX_CLEAR_ROWS),

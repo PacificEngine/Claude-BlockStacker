@@ -9,6 +9,7 @@ import type { Action, InputEvent, ModeId } from './core/types';
 import { createGamepadPoller } from './input/gamepad';
 import { attachKeyboard } from './input/keyboard';
 import { FIXED_STEP_MS, stepsFor } from './loop';
+import { Effects } from './render/effects';
 import { computeLayout } from './render/layout';
 import type { Layout } from './render/layout';
 import { render } from './render/renderer';
@@ -76,6 +77,8 @@ class App {
   private readonly synth = new Synth();
   private readonly music = new Music(this.synth);
   private readonly inputQueue: InputEvent[] = [];
+  private readonly effects = new Effects();
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly gamepad = createGamepadPoller((event) => this.route(event));
   private screen: ScreenId = 'menu';
   private game: Game | null = null;
@@ -118,19 +121,25 @@ class App {
     const frameMs = this.lastFrameAt === null ? 0 : now - this.lastFrameAt;
     this.lastFrameAt = now;
     this.gamepad.poll();
-    if (this.game) this.runGame(this.game, frameMs);
+    if (this.game) this.runGame(this.game, frameMs, now);
   };
 
-  private runGame(game: Game, frameMs: number): void {
+  private runGame(game: Game, frameMs: number, now: number): void {
     for (const event of this.inputQueue) game.handle(event);
     this.inputQueue.length = 0;
     const { steps, remainder } = stepsFor(this.accumulatorMs, frameMs);
     this.accumulatorMs = remainder;
     for (let step = 0; step < steps; step++) game.update(FIXED_STEP_MS);
-    for (const event of oneMoveSoundPerFrame(game.drainEvents())) playSfx(this.synth, event);
+    const events = game.drainEvents();
+    for (const event of oneMoveSoundPerFrame(events)) playSfx(this.synth, event);
+    this.effects.add(events, now);
     const state = game.state;
     this.music.setIntensity(intensityOf(state));
-    render(this.ctx, state, this.theme, this.layout, this.settings.ghost);
+    render(this.ctx, state, this.theme, this.layout, this.settings.ghost, {
+      effects: this.effects.active(now),
+      nowMs: now,
+      reducedMotion: this.reducedMotion.matches,
+    });
     this.syncStatus(state);
   }
 
@@ -176,6 +185,7 @@ class App {
       },
     });
     this.status = this.game.state.status;
+    this.effects.clear();
     this.inputQueue.length = 0;
     this.accumulatorMs = 0;
     this.screen = 'game';

@@ -2,7 +2,7 @@ import { cellsOf } from '../pieces';
 import type { ActivePiece } from '../pieces';
 import type { ClearOutcome, Playfield, PlayfieldView } from '../playfield';
 import { BOARD_HEIGHT, BOARD_WIDTH } from '../types';
-import type { Block, GameEvent, PieceType, Point, Rng } from '../types';
+import type { Block, GameEvent, PieceType, Point, Rng, VanishedCell } from '../types';
 
 export const GRAINS_PER_CELL = 6;
 export const SAND_COLORS = 4;
@@ -62,8 +62,10 @@ export class SandPlayfield implements Playfield {
       }
       this.elapsedMs -= PASS_MS;
       const moved = this.fall(rng);
-      const cleared = this.clearSpanningRegions();
+      const vanished: VanishedCell[] = [];
+      const cleared = this.clearSpanningRegions(vanished);
       for (const grains of cleared) events.push({ type: 'sandClear', grains });
+      if (vanished.length > 0) events.push({ type: 'vanish', cells: vanished });
       removed += cleared.reduce((sum, grains) => sum + grains, 0);
       this.settled = !moved && cleared.length === 0;
     }
@@ -152,7 +154,7 @@ export class SandPlayfield implements Playfield {
     return null;
   }
 
-  private clearSpanningRegions(): number[] {
+  private clearSpanningRegions(vanished: VanishedCell[]): number[] {
     const spanningColors = this.colorsInColumn(0) & this.colorsInColumn(LAST_X);
     if (spanningColors === 0) return [];
     this.searchStamp++;
@@ -164,7 +166,11 @@ export class SandPlayfield implements Playfield {
       if (this.seen[start] === this.searchStamp) continue;
       const size = this.floodRegion(start, grain);
       if (!this.regionReachesRightWall(size)) continue;
-      for (let i = 0; i < size; i++) this.grains[this.region[i]] = EMPTY;
+      for (let i = 0; i < size; i++) {
+        const index = this.region[i];
+        vanished.push({ x: index % WIDTH, y: Math.floor(index / WIDTH), color: grain - 1 });
+        this.grains[index] = EMPTY;
+      }
       cleared.push(size);
     }
     return cleared;

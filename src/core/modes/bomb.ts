@@ -1,7 +1,7 @@
 import { collapseColumns, fullRows, removeRows } from '../grid';
 import { cellsOf } from '../pieces';
 import type { ActivePiece } from '../pieces';
-import { CellPlayfield } from '../playfield';
+import { CellPlayfield, rowCells, vanishedAt } from '../playfield';
 import type { ClearOutcome } from '../playfield';
 import { BOARD_HEIGHT, BOARD_WIDTH, PIECE_TYPES } from '../types';
 import type { Block, GameEvent, Grid, PieceType, Point, Rng } from '../types';
@@ -43,7 +43,7 @@ const rowHasBomb = (row: (Block | null)[]): boolean => row.some((block) => block
 interface Resolution {
   rowsRemoved: number;
   squares: number;
-  sizes: number[];
+  events: GameEvent[];
 }
 
 function bombCentersAfterCollapse(grid: Grid, completed: number[]): Point[] {
@@ -61,11 +61,12 @@ function resolvePass(grid: Grid, completed: number[], resolution: Resolution): G
   const stuckRows = fullRows(grid).length - completed.length;
   const side = blastSide(completed.length, stuckRows);
   const queue = bombCentersAfterCollapse(grid, completed);
+  resolution.events.push({ type: 'vanish', cells: vanishedAt(grid, rowCells(completed)) });
   const board = removeRows(grid, completed);
   resolution.rowsRemoved += completed.length;
   while (queue.length > 0) {
     const center = queue.shift() as Point;
-    resolution.sizes.push(side);
+    resolution.events.push({ type: 'bomb', size: side, center });
     for (const { x, y } of blastCells(center, side)) {
       const block = board[y][x];
       if (block === null) continue;
@@ -92,7 +93,7 @@ export class BombPlayfield extends CellPlayfield {
     this.grid = placed;
     if (!completed.some((y) => rowHasBomb(placed[y]))) return null;
 
-    const resolution: Resolution = { rowsRemoved: 0, squares: 0, sizes: [] };
+    const resolution: Resolution = { rowsRemoved: 0, squares: 0, events: [] };
     let rows = completed;
     while (rows.length > 0) {
       this.grid = resolvePass(this.grid, rows, resolution);
@@ -102,8 +103,7 @@ export class BombPlayfield extends CellPlayfield {
   }
 }
 
-function outcomeOf({ rowsRemoved, squares, sizes }: Resolution): ClearOutcome {
-  const events: GameEvent[] = sizes.map((size) => ({ type: 'bomb', size }));
+function outcomeOf({ rowsRemoved, squares, events }: Resolution): ClearOutcome {
   return {
     rows: Math.min(rowsRemoved, MAX_CLEAR_ROWS),
     lineCredit: rowsRemoved + Math.floor(squares / SQUARES_PER_LINE),

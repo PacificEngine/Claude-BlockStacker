@@ -66,6 +66,13 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - A theme only changes how things look: colors, block drawing style, background, fonts and effects. Gameplay, music and sound effects are the same in every theme.
 - Adding a theme means adding one theme definition. No game logic changes.
 
+**Clear animations**
+- Blocks removed by a clear blink: they flash white twice, then fade, over 400 ms. Cleared rows, popped Color squares and cleared Sand grains all blink.
+- A bomb shows an orange burst over its exact blast area. It grows from the bomb's square, fills the area, then fades, over 400 ms. Each bomb in a chain gets its own burst. Each theme draws the burst in its own style, but it is always orange.
+- Animations never delay play (per the player). The board collapses and the next piece spawns at once; the animations play over the board and do not change scoring or timing.
+- When the device asks for reduced motion, the blink and the burst become a single fade with no flashing.
+- Trap: the board reports what vanished as `vanish` events and where bombs went off on `bomb` events, in the board's own units. Sand reports grain positions, not cell positions.
+
 **Music and sound**
 - Specified in [`./music.md`](./music.md).
 

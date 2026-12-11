@@ -1,4 +1,5 @@
 import { BOARD_WIDTH, VISIBLE_ROWS } from '../../core/types';
+import { coreOf } from '../effects';
 import type { Rect } from '../layout';
 import type { BlockStyle, Theme } from '../theme';
 
@@ -27,6 +28,11 @@ const BOMB_DIAMETER_RATIO = 0.35;
 const BOMB_GLOW_MIN = 4;
 const BOMB_GLOW_RANGE = 14;
 const BOMB_PULSE_MS = 800;
+const BURST_COLOR = '#ff8a00';
+const BURST_CORE = '#ffd27a';
+const BURST_CORE_RATIO = 0.45;
+const BURST_GLOW = 24;
+const BURST_LINE_WIDTH = 2;
 const BACKDROP_INNER = '#2a0f4a';
 const BACKDROP_OUTER = '#0a0618';
 const BACKDROP_CENTER_X = 0.3;
@@ -185,6 +191,24 @@ function drawBoard(ctx: CanvasRenderingContext2D, board: Rect, cell: number): vo
   ctx.shadowBlur = 0;
 }
 
+function drawBurst(ctx: CanvasRenderingContext2D, area: Rect, _cell: number, alpha: number): void {
+  const core = coreOf(area, BURST_CORE_RATIO);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = BURST_COLOR;
+  ctx.shadowBlur = BURST_GLOW;
+  ctx.fillStyle = BURST_COLOR;
+  ctx.globalAlpha = alpha * FILL_ALPHA;
+  ctx.fillRect(area.x, area.y, area.width, area.height);
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = BURST_LINE_WIDTH;
+  ctx.strokeStyle = BURST_COLOR;
+  ctx.strokeRect(area.x, area.y, area.width, area.height);
+  ctx.fillStyle = BURST_CORE;
+  ctx.fillRect(core.x, core.y, core.width, core.height);
+  ctx.restore();
+}
+
 function drawPanel(ctx: CanvasRenderingContext2D, panel: Rect): void {
   ctx.beginPath();
   ctx.roundRect(panel.x + 0.5, panel.y + 0.5, panel.width - 1, panel.height - 1, PANEL_RADIUS);
@@ -224,6 +248,7 @@ export const NEON_NIGHT: Theme = {
   drawBackdrop,
   drawBoard,
   drawPanel,
+  drawBurst,
   font: FONT,
   panelText: { labelWeight: 500, numberWeight: 600, uppercase: false, numberSpacing: '0.04em' },
 };

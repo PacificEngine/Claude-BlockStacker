@@ -26,6 +26,7 @@ The core engine: board, pieces, line detection, gravity, scoring and the seeded 
 - The order of resolution: remove the completed rows and collapse the rows above them, then work out all blasts and chain reactions against the remaining board using the bombs' positions after the collapse, clear every square covered by a blast, and finally apply column gravity. Column gravity means each column's remaining squares fall straight down with no gaps.
 - After column gravity, rows that became full do not clear by themselves. They are stuck rows, unless they contain a bomb, in which case they resolve as if a piece had completed them. *(builder's call)*
 - Lines for leveling: each row removed by a row clear counts 1. Squares cleared by blasts count 1 line for every 10 squares, rounded down per resolution.
+- Each detonation reports its center (after the collapse) and side, so the screen can draw its burst over the blast area.
 - Bonus: each detonation scores 25 × squares destroyed by that blast × level. *(builder's call, tunable)*
 
 ### Sand mode
