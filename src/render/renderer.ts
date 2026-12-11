@@ -1,10 +1,13 @@
 import type { GameState, QueuedPiece } from '../core/game';
 import { modeRules } from '../core/modes';
+import { blastCells } from '../core/modes/bomb';
 import { shapeCells } from '../core/pieces';
 import type { ActivePiece } from '../core/pieces';
 import type { PlayfieldView } from '../core/playfield';
 import { BOARD_HEIGHT, BOARD_WIDTH, HIDDEN_ROWS, PIECE_TYPES } from '../core/types';
-import type { Grid, ModeId, PieceType, Point, Rotation } from '../core/types';
+import type { Grid, ModeId, PieceType, Point, Rotation, VanishedCell } from '../core/types';
+import { blinkLook, burstLook } from './effects';
+import type { Effect } from './effects';
 import type { Layout, Rect } from './layout';
 import type { BlockStyle, Theme } from './theme';
 
@@ -84,6 +87,14 @@ const TOP_LARGE_PREVIEW_BLOCK = 0.55;
 const TOP_SMALL_PREVIEW_BLOCK = 0.2;
 const TOP_SMALL_PREVIEW_HEIGHT = 0.9;
 
+const FLASH_COLOR = '#ffffff';
+
+export interface EffectsFrame {
+  effects: Effect[];
+  nowMs: number;
+  reducedMotion: boolean;
+}
+
 const COUNTDOWN_SIZE = 4;
 const LETTER_SPACING_NONE = '0px';
 
@@ -157,6 +168,73 @@ function drawSand(
 function drawPlayfield(ctx: CanvasRenderingContext2D, view: PlayfieldView, theme: Theme, layout: Layout, palette: string[]): void {
   if (view.kind === 'sand') return drawSand(ctx, view, layout.board, layout.cell, palette);
   drawGrid(ctx, view.grid, theme, layout.board, layout.cell, palette);
+}
+
+function drawBlinkCells(ctx: CanvasRenderingContext2D, cells: VanishedCell[], theme: Theme, layout: Layout, palette: string[], flash: boolean): void {
+  const { board, cell } = layout;
+  blockStyle.ghost = false;
+  blockStyle.bomb = false;
+  for (const vanished of cells) {
+    if (vanished.y < HIDDEN_ROWS) continue;
+    const color = flash ? FLASH_COLOR : palette[vanished.color];
+    theme.drawBlock(ctx, board.x + vanished.x * cell, board.y + (vanished.y - HIDDEN_ROWS) * cell, cell, color, blockStyle);
+  }
+}
+
+function drawBlinkGrains(ctx: CanvasRenderingContext2D, cells: VanishedCell[], view: Extract<PlayfieldView, { kind: 'sand' }>, layout: Layout, palette: string[], flash: boolean): void {
+  const grainsPerCell = view.width / BOARD_WIDTH;
+  const grainSize = layout.cell / grainsPerCell;
+  const firstRow = HIDDEN_ROWS * grainsPerCell;
+  palette.forEach((color, index) => {
+    ctx.beginPath();
+    for (const grain of cells) {
+      if (grain.color !== index || grain.y < firstRow) continue;
+      ctx.rect(layout.board.x + grain.x * grainSize, layout.board.y + (grain.y - firstRow) * grainSize, grainSize, grainSize);
+    }
+    ctx.fillStyle = flash ? FLASH_COLOR : color;
+    ctx.fill();
+  });
+}
+
+function burstArea(center: Point, side: number, scale: number, layout: Layout): Rect | null {
+  const cells = blastCells(center, side).filter((cell) => cell.y >= HIDDEN_ROWS);
+  if (cells.length === 0) return null;
+  const { board, cell } = layout;
+  const xs = cells.map((c) => c.x);
+  const ys = cells.map((c) => c.y - HIDDEN_ROWS);
+  const left = board.x + Math.min(...xs) * cell;
+  const top = board.y + Math.min(...ys) * cell;
+  const width = (Math.max(...xs) + 1) * cell + board.x - left;
+  const height = (Math.max(...ys) + 1) * cell + board.y - top;
+  const originX = board.x + center.x * cell;
+  const originY = board.y + (center.y - HIDDEN_ROWS) * cell;
+  return {
+    x: originX + (left - originX) * scale,
+    y: originY + (top - originY) * scale,
+    width: cell + (width - cell) * scale,
+    height: cell + (height - cell) * scale,
+  };
+}
+
+function drawBlinks(ctx: CanvasRenderingContext2D, frame: EffectsFrame, view: PlayfieldView, theme: Theme, layout: Layout, palette: string[]): void {
+  for (const effect of frame.effects) {
+    if (effect.kind !== 'blink' || effect.cells.length === 0) continue;
+    const look = blinkLook(frame.nowMs - effect.startedAt, frame.reducedMotion);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, look.alpha);
+    if (view.kind === 'sand') drawBlinkGrains(ctx, effect.cells, view, layout, palette, look.flash);
+    else drawBlinkCells(ctx, effect.cells, theme, layout, palette, look.flash);
+    ctx.restore();
+  }
+}
+
+function drawBursts(ctx: CanvasRenderingContext2D, frame: EffectsFrame, theme: Theme, layout: Layout): void {
+  for (const effect of frame.effects) {
+    if (effect.kind !== 'burst') continue;
+    const look = burstLook(frame.nowMs - effect.startedAt, frame.reducedMotion);
+    const area = burstArea(effect.center, effect.side, look.scale, layout);
+    if (area) theme.drawBurst(ctx, area, layout.cell, Math.max(0, look.alpha));
+  }
 }
 
 function drawActive(ctx: CanvasRenderingContext2D, piece: ActivePiece, theme: Theme, layout: Layout, palette: string[]): void {
@@ -331,7 +409,14 @@ function drawCountdown(ctx: CanvasRenderingContext2D, state: GameState, theme: T
   ctx.fillText(`${digit}`, board.x + board.width / 2, board.y + board.height / 2);
 }
 
-export function render(ctx: CanvasRenderingContext2D, state: GameState, theme: Theme, layout: Layout, showGhost: boolean): void {
+export function render(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  theme: Theme,
+  layout: Layout,
+  showGhost: boolean,
+  frame: EffectsFrame,
+): void {
   const { width, height } = viewportSize(ctx);
   const palette = paletteFor(theme, state.mode);
   blockStyle.level = state.level;
@@ -339,8 +424,10 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, theme: T
   theme.drawBackdrop(ctx, width, height, state.level);
   theme.drawBoard(ctx, layout.board, layout.cell);
   drawPlayfield(ctx, state.playfield, theme, layout, palette);
+  drawBlinks(ctx, frame, state.playfield, theme, layout, palette);
   if (showGhost && state.ghost && state.active) drawGhost(ctx, state.ghost, state.active, theme, layout, palette);
   if (state.active) drawActive(ctx, state.active, theme, layout, palette);
+  drawBursts(ctx, frame, theme, layout);
   theme.drawPanel(ctx, layout.panel);
   drawPanelContent(ctx, state, theme, layout, palette);
   if (state.status === 'countdown') drawCountdown(ctx, state, theme, layout);

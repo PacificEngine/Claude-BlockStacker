@@ -1,4 +1,5 @@
 import { BOARD_WIDTH, VISIBLE_ROWS } from '../../core/types';
+import { coreOf } from '../effects';
 import type { Rect } from '../layout';
 import type { BlockStyle, Theme } from '../theme';
 
@@ -18,6 +19,9 @@ const BOMB_DIAMETER_RATIO = 0.55;
 const BOMB_RING_WIDTH = 2;
 const FUSE_LENGTH_RATIO = 0.14;
 const FUSE_ANGLE = -Math.PI / 4;
+const BURST_OUTER = '#ff8c42';
+const BURST_CORE = '#ffd166';
+const BURST_CORE_RATIO = 0.5;
 const GRADIENT_DEGREES = 160;
 const GRADIENT_FROM = '#20232b';
 const GRADIENT_TO = '#2b2f3a';
@@ -109,6 +113,22 @@ function drawPanel(ctx: CanvasRenderingContext2D, panel: Rect): void {
   ctx.fill();
 }
 
+function drawBurst(ctx: CanvasRenderingContext2D, area: Rect, cell: number, alpha: number): void {
+  const radius = cell * CORNER_RATIO;
+  const core = coreOf(area, BURST_CORE_RATIO);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.roundRect(area.x, area.y, area.width, area.height, radius);
+  ctx.fillStyle = BURST_OUTER;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(core.x, core.y, core.width, core.height, radius);
+  ctx.fillStyle = BURST_CORE;
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.fillStyle = backdropFill(ctx, w, h);
   ctx.fillRect(0, 0, w, h);
@@ -135,6 +155,7 @@ export const SOFT_MODERN: Theme = {
   drawBackdrop,
   drawBoard,
   drawPanel,
+  drawBurst,
   font: FONT,
   panelText: { labelWeight: 500, numberWeight: 600, uppercase: false, numberSpacing: '0px' },
 };

@@ -30,6 +30,7 @@ export interface Theme {
   drawBoard(ctx: CanvasRenderingContext2D, board: Rect, cell: number): void;
   drawPanel(ctx: CanvasRenderingContext2D, panel: Rect): void;
   drawOverlay?(ctx: CanvasRenderingContext2D, w: number, h: number): void;
+  drawBurst(ctx: CanvasRenderingContext2D, area: Rect, cell: number, alpha: number): void;
   font: string;
   panelText: PanelText;
 }

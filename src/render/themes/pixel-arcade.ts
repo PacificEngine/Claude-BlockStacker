@@ -1,3 +1,4 @@
+import { coreOf } from '../effects';
 import type { Rect } from '../layout';
 import type { BlockStyle, Theme } from '../theme';
 
@@ -20,6 +21,9 @@ const BOMB_SPARK = '#ffec27';
 const BOMB_BODY_RATIO = 0.5;
 const ART_PIXELS_PER_CELL = 8;
 const BOMB_SPARK_ART_PIXELS = 2;
+const BURST_RINGS = ['#ffa300', '#ffec27', '#fff1e8'];
+const BURST_RING_RATIO = 0.55;
+const BURST_ALPHA_STEPS = 4;
 const SCANLINE_SPACING = 4;
 const SCANLINE_HEIGHT = 2;
 const SCANLINE_COLOR = 'rgba(0,0,0,0.18)';
@@ -84,6 +88,18 @@ function drawBlock(ctx: CanvasRenderingContext2D, rawX: number, rawY: number, ra
   if (style.bomb) drawBomb(ctx, x, y, size);
 }
 
+function drawBurst(ctx: CanvasRenderingContext2D, area: Rect, _cell: number, alpha: number): void {
+  ctx.save();
+  ctx.globalAlpha = Math.ceil(alpha * BURST_ALPHA_STEPS) / BURST_ALPHA_STEPS;
+  let ring = area;
+  for (const color of BURST_RINGS) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(ring.x), Math.round(ring.y), Math.round(ring.width), Math.round(ring.height));
+    ring = coreOf(ring, BURST_RING_RATIO);
+  }
+  ctx.restore();
+}
+
 function drawBoard(ctx: CanvasRenderingContext2D, board: Rect): void {
   ctx.imageSmoothingEnabled = false;
   const outer = FRAME_BAND * 2;
@@ -140,6 +156,7 @@ export const PIXEL_ARCADE: Theme = {
   drawBackdrop,
   drawBoard,
   drawPanel,
+  drawBurst,
   drawOverlay,
   font: FONT,
   panelText: { labelWeight: 700, numberWeight: 700, uppercase: true, numberSpacing: '0px' },
