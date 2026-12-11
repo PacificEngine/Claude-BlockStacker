@@ -17,4 +17,14 @@ describe('computeLayout', () => {
     expect(tall.panel.y + tall.panel.height).toBeLessThanOrEqual(tall.board.y);
     expect([tall.board, tall.panel].every((r) => insideViewport(r, 390, 844))).toBe(true);
   });
+
+  it('keeps the board clear of the touch buttons upright and sideways', () => {
+    const reserve = { top: 56, bottom: 176, sides: 176 };
+    const upright = computeLayout(390, 844, reserve);
+    expect(upright.panel.y).toBeGreaterThanOrEqual(56);
+    expect(upright.board.y + upright.board.height).toBeLessThanOrEqual(844 - 176);
+    const sideways = computeLayout(844, 390, reserve);
+    expect(sideways.board.x).toBeGreaterThanOrEqual(176);
+    expect(sideways.panel.x + sideways.panel.width).toBeLessThanOrEqual(844 - 176);
+  });
 });

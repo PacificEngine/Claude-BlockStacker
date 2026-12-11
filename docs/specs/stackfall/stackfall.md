@@ -8,7 +8,7 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 
 ## Personas
 
-- **Player:** a fast, reaction-driven player who wants pressure, rising speed and music that builds. Plays on a desktop browser with a keyboard or a gamepad. Will later play on a phone with touch controls.
+- **Player:** a fast, reaction-driven player who wants pressure, rising speed and music that builds. Plays on a desktop browser with a keyboard or a gamepad, or on a phone with on-screen touch buttons.
 
 ## Core Requirements
 
@@ -33,7 +33,15 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - Input is read every frame. A press is applied before the frame it occurs in is rendered.
 - Holding left or right moves once immediately. After the auto-repeat delay (default 130 ms) it repeats every repeat interval (default 10 ms). A repeat interval of 0 slides the piece to the wall in that frame. Both values can be changed in settings.
 - Every action can be rebound. A standard-mapping gamepad drives the same actions.
-- Every input source (keyboard, gamepad, and touch later) produces the same action events. Game logic never reads a device directly.
+- Every input source (keyboard, gamepad and touch) produces the same action events. Game logic never reads a device directly.
+
+**Touch controls**
+- On a touch screen, two pads of buttons appear during play (per the player): left thumb has move left, move right and soft drop; right thumb has rotate counter-clockwise, rotate clockwise, hold and hard drop. A Pause button sits top left, across from Mute.
+- A button acts the moment a finger touches it and releases when the finger lifts, anywhere on the screen. Holding a direction auto-repeats exactly like a held key, and holding soft drop keeps falling fast. Several fingers can press at once.
+- Upright, the pads sit below the board. Sideways, they sit on either side of it. The board shrinks to stay clear of them and of the Pause and Mute buttons.
+- The pads show only on touch screens (a coarse pointer, or after the first touch), and only while a game is counting down or being played. Desktop is unchanged. Each theme styles the pads, and a pressed button takes the theme's accent color.
+- On touch screens the page does not zoom, scroll or select text when tapped. The high score name field still accepts text.
+- Trap: the space the board leaves for the pads (`TOUCH_RESERVE`) must match the pad sizes in `styles.css`.
 
 **Speed and levels**
 - Level starts at 1 and rises by 1 for every 10 lines (see each mode for what counts as a line).
@@ -91,7 +99,7 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 
 ### Nice to Have
 
-- Touch controls and a phone-sized layout. This is a future requirement (per the player), not part of the first pass. The action-event input layer and a layout that scales with the viewport keep it possible.
+- Swipe gestures and vibration on touch screens.
 
 ## Technical Constraints
 
@@ -138,4 +146,4 @@ A local, client-only game with no telemetry. Unexpected errors are logged to the
 - Core engine, controls, classic modes, scoring, game flow, high scores, themes and persistence are covered in this spec.
 - Bomb, Sand and Color modes → [`./twist-modes.md`](./twist-modes.md)
 - Music and sound effects → [`./music.md`](./music.md)
-- Touch controls → future feature spec (not yet written)
+- Touch controls are covered in this spec.
