@@ -1,3 +1,5 @@
+import { TUNE_IDS } from '../audio/music-params';
+import { TUNES } from '../audio/tunes';
 import type { Action } from '../core/types';
 import { THEMES } from '../render/theme';
 import { DEFAULT_SETTINGS } from '../storage/settings';
@@ -119,6 +121,19 @@ export function settingsScreen(initial: Settings, actions: SettingsActions): Set
   mute.addEventListener('change', () => update({ muted: mute.checked }));
   refreshers.push(() => (mute.checked = current.muted));
 
+  const trackRows = TUNE_IDS.map((id) => {
+    const enabled = checkbox();
+    enabled.addEventListener('change', () => {
+      const musicTracks = TUNE_IDS.filter((track) => (track === id ? enabled.checked : current.musicTracks.includes(track)));
+      update({ musicTracks });
+    });
+    refreshers.push(() => {
+      enabled.checked = current.musicTracks.includes(id);
+      enabled.disabled = enabled.checked && current.musicTracks.length === 1;
+    });
+    return setting(TUNES[id].name, enabled);
+  });
+
   const capture = (action: Action, mode: BindMode, trigger: HTMLButtonElement): void => {
     stopCapture?.();
     const idleLabel = trigger.textContent ?? '';
@@ -171,6 +186,8 @@ export function settingsScreen(initial: Settings, actions: SettingsActions): Set
     volumeSlider('musicVolume', 'Music volume'),
     volumeSlider('sfxVolume', 'Sound effects volume'),
     setting('Mute', mute),
+    el('h3', 'section-title', 'Music tracks'),
+    ...trackRows,
     buttonRow(back),
   );
   refresh();
