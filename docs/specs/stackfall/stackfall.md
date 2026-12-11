@@ -61,7 +61,7 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - Twist-mode bonuses are defined in the twist modes spec.
 
 **Game flow**
-- Start menu → choose mode → 3-2-1 countdown → play.
+- Start menu → choose mode → the board waits with "Press any key to start" ("Tap to start" on touch screens) → the first key, button or tap starts play. That press only starts the game and does not move the piece; Sprint and Ultra clocks start with it.
 - Pause and resume with Esc or P. While paused, timers, gravity and lock delay are frozen and the board is hidden.
 - Game over screen: final score, lines, level reached, and time played. Sprint shows the time as the main result. Buttons: Play Again (same mode, immediate restart) and Menu.
 
