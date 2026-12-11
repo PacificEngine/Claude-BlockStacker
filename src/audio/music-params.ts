@@ -1,6 +1,7 @@
 import type { ModeId } from '../core/types';
 
-export type TuneId = 'classic' | 'bomb' | 'sand' | 'color';
+export const TUNE_IDS = ['classic', 'bomb', 'sand', 'color', 'tide', 'overdrive', 'lantern'] as const;
+export type TuneId = (typeof TUNE_IDS)[number];
 
 export interface MusicParams {
   bpm: number;
@@ -17,19 +18,6 @@ const BPM_RANGE = 60;
 const LAYER_SCALE = 4.999;
 const KEY_STEPS = 3;
 const SEMITONES_PER_KEY_STEP = 2;
-
-const TUNE_BY_MODE: Record<ModeId, TuneId> = {
-  marathon: 'classic',
-  sprint: 'classic',
-  ultra: 'classic',
-  bomb: 'bomb',
-  sand: 'sand',
-  color: 'color',
-};
-
-export function tuneFor(mode: ModeId): TuneId {
-  return TUNE_BY_MODE[mode];
-}
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));

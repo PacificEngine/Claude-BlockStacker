@@ -7,13 +7,14 @@ function memoryStore(initial: Record<string, string> = {}): KeyValueStore {
 }
 
 describe('settings storage', () => {
-  it.each(['{not json', '{"ghost":"yes"}'])('falls back to defaults when stored settings are corrupt (%s)', (raw) => {
+  it.each(['{not json', '{"ghost":"yes"}', '{"musicTracks":[]}', '{"musicTracks":["kazoo"]}'])('falls back to defaults when stored settings are corrupt (%s)', (raw) => {
     expect(loadSettings(memoryStore({ 'stackfall.settings': raw }))).toEqual(DEFAULT_SETTINGS);
   });
 
   it('remembers settings across a reload', () => {
     const store = memoryStore();
-    saveSettings(store, { ...DEFAULT_SETTINGS, ghost: false, autoRepeatDelayMs: 200 });
-    expect(loadSettings(store)).toEqual({ ...DEFAULT_SETTINGS, ghost: false, autoRepeatDelayMs: 200 });
+    const changed = { ...DEFAULT_SETTINGS, ghost: false, autoRepeatDelayMs: 200, musicTracks: ['sand' as const] };
+    saveSettings(store, changed);
+    expect(loadSettings(store)).toEqual(changed);
   });
 });

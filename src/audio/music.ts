@@ -1,6 +1,7 @@
 import { musicParams, type MusicParams, type TuneId } from './music-params';
+import { trackAt } from './playlist';
 import { midiToFrequency, type Synth, type Wave } from './synth';
-import { HOLD, STEPS_PER_BAR, TUNES, type Step, type Tune } from './tunes';
+import { HOLD, STEPS_PER_BAR, TUNES, barOf, type BarPlan, type Step, type Tune } from './tunes';
 
 export interface Cursor {
   bar: number;
@@ -89,18 +90,18 @@ function swingOffset(tune: Tune, due: DueStep): number {
 }
 
 export class Music {
-  private tune: Tune | null = null;
+  private playlist: readonly TuneId[] | null = null;
   private cursor: Cursor | null = null;
   private target: MusicParams = musicParams(0);
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly synth: Synth) {}
 
-  start(tuneId: TuneId): void {
+  start(playlist: readonly TuneId[]): void {
     this.stop();
     const now = this.synth.currentTime();
-    if (now === null) return;
-    this.tune = TUNES[tuneId];
+    if (now === null || playlist.length === 0) return;
+    this.playlist = playlist;
     this.cursor = { bar: 0, step: 0, time: now + START_DELAY_SECONDS, params: this.target };
     this.run();
   }
@@ -123,7 +124,7 @@ export class Music {
 
   stop(): void {
     if (this.timer !== null) this.halt();
-    this.tune = null;
+    this.playlist = null;
     this.cursor = null;
   }
 
@@ -142,27 +143,29 @@ export class Music {
 
   private schedule(): void {
     const now = this.synth.currentTime();
-    if (!this.tune || !this.cursor || now === null) return;
+    if (!this.playlist || !this.cursor || now === null) return;
     if (this.cursor.time < now) this.cursor = nextBar(this.cursor, now + START_DELAY_SECONDS);
     const { due, next } = dueSteps(this.cursor, now + LOOKAHEAD_SECONDS, this.target);
     this.cursor = next;
-    for (const step of due) this.playStep(this.tune, step);
+    for (const step of due) this.playStep(step);
   }
 
-  private playStep(tune: Tune, due: DueStep): void {
+  private playStep(due: DueStep): void {
+    if (!this.playlist) return;
+    const track = trackAt(this.playlist, due.bar);
+    const tune = TUNES[track.id];
+    const bar = barOf(tune, track.bar);
     const time = due.time + swingOffset(tune, due);
-    const chordRoot = tune.progression[due.bar % tune.progression.length];
     const { layers } = due.params;
-    this.playMelodic(tune, BASS, tune.bass, chordRoot, due, time);
+    this.playMelodic(tune, BASS, bar.bass, bar.chord, due, time);
     this.playBeat(tune, due.step, time);
-    if (layers >= LAYER_DRUMS) this.playFullDrums(tune, due.step, time);
+    if (layers >= LAYER_DRUMS) this.playFullDrums(tune, bar, due.step, time);
     if (layers >= LAYER_LEAD) {
-      const lead = tune.lead[due.bar % tune.lead.length];
       const voice = { wave: tune.leadWave, octave: LEAD_OCTAVE, volume: LEAD_VOLUME, gate: LEAD_GATE };
-      this.playMelodic(tune, voice, lead, chordRoot, due, time);
+      this.playMelodic(tune, voice, bar.lead, bar.chord, due, time);
     }
-    if (layers >= LAYER_ARP) this.playMelodic(tune, ARP, tune.arp, chordRoot, due, time);
-    if (layers >= LAYER_PAD) this.playPad(tune, chordRoot, due, time);
+    if (layers >= LAYER_ARP) this.playMelodic(tune, ARP, bar.arp, bar.chord, due, time);
+    if (layers >= LAYER_PAD) this.playPad(tune, bar.chord, due, time);
   }
 
   private pitch(tune: Tune, voice: MelodicVoice, degree: number, transpose: number): number {
@@ -231,8 +234,8 @@ export class Music {
     }
   }
 
-  private playFullDrums(tune: Tune, step: number, time: number): void {
-    if (tune.snare[step]) {
+  private playFullDrums(tune: Tune, bar: BarPlan, step: number, time: number): void {
+    if (tune.snare[step] || (bar.fill && tune.fill[step])) {
       this.synth.noise({
         start: time,
         duration: SNARE_NOISE.seconds,

@@ -1,5 +1,6 @@
 import { Music } from './audio/music';
-import { musicIntensity, tuneFor } from './audio/music-params';
+import { musicIntensity } from './audio/music-params';
+import { playlistFor } from './audio/playlist';
 import { oneMoveSoundPerFrame, playSfx } from './audio/sfx';
 import { Synth } from './audio/synth';
 import { Game } from './core/game';
@@ -215,7 +216,7 @@ class App {
     this.musicPending = !this.audioReady;
     if (this.musicPending) return;
     this.music.setIntensity(intensityOf(state));
-    this.music.start(tuneFor(state.mode));
+    this.music.start(playlistFor(state.mode, this.settings.musicTracks));
     if (state.status === 'paused') this.music.pause();
   }
 

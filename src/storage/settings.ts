@@ -1,3 +1,4 @@
+import { TUNE_IDS, type TuneId } from '../audio/music-params';
 import type { Action } from '../core/types';
 
 export interface KeyValueStore {
@@ -14,6 +15,7 @@ export interface Settings {
   musicVolume: number;
   sfxVolume: number;
   muted: boolean;
+  musicTracks: TuneId[];
 }
 
 export const SETTINGS_KEY = 'stackfall.settings';
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   musicVolume: 0.7,
   sfxVolume: 0.8,
   muted: false,
+  musicTracks: [...TUNE_IDS],
 };
 
 const MAX_AUTO_REPEAT_DELAY_MS = 500;
@@ -61,6 +64,12 @@ function stringList(value: unknown, fallback: string[]): string[] {
   return value.every((item) => typeof item === 'string') ? (value as string[]) : fallback;
 }
 
+function trackList(value: unknown): TuneId[] {
+  if (!Array.isArray(value)) return DEFAULT_SETTINGS.musicTracks;
+  const known = TUNE_IDS.filter((id) => value.includes(id));
+  return known.length > 0 ? known : DEFAULT_SETTINGS.musicTracks;
+}
+
 function mergeBindings(value: unknown): Record<Action, string[]> {
   const source = isRecord(value) ? value : {};
   const bindings = { ...DEFAULT_SETTINGS.bindings };
@@ -79,6 +88,7 @@ function mergeSettings(raw: Record<string, unknown>): Settings {
     musicVolume: numberInRange(raw.musicVolume, 0, 1, d.musicVolume),
     sfxVolume: numberInRange(raw.sfxVolume, 0, 1, d.sfxVolume),
     muted: booleanOr(raw.muted, d.muted),
+    musicTracks: trackList(raw.musicTracks),
   };
 }
 
