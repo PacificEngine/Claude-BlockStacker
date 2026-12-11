@@ -36,7 +36,7 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - Every input source (keyboard, gamepad and touch) produces the same action events. Game logic never reads a device directly.
 
 **Touch controls**
-- On a touch screen, two pads of buttons appear during play (per the player): left thumb has move left, move right and soft drop; right thumb has rotate counter-clockwise, rotate clockwise, hold and hard drop. A Pause button sits top left, across from Mute.
+- On a touch screen, two pads of buttons appear during play (per the player): left thumb has move left, move right and soft drop; right thumb has rotate counter-clockwise, rotate clockwise, hold and hard drop. A Pause button sits top left, across from Mute, once play has started.
 - A button acts the moment a finger touches it and releases when the finger lifts, anywhere on the screen. Holding a direction auto-repeats exactly like a held key, and holding soft drop keeps falling fast. Several fingers can press at once.
 - Upright, the pads sit below the board. Sideways, they sit on either side of it. The board shrinks to stay clear of them and of the Pause and Mute buttons.
 - The pads show only on touch screens (a coarse pointer, or after the first touch), and only while a game is counting down or being played. Desktop is unchanged. Each theme styles the pads, and a pressed button takes the theme's accent color.
@@ -108,7 +108,7 @@ Design rationale and the decisions made with the player: [`../../superpowers/spe
 - TDD for game logic. [from: team conventions]
 - The game rules form a pure, deterministic core. Time (milliseconds per tick) and randomness (a seeded generator) are passed in, so identical inputs replay identically. The rules have no access to the DOM, audio, storage or the clock. The rendering, input, audio and storage shell reads the game state and sends actions in.
 - Simulation runs on a fixed timestep driven by `requestAnimationFrame`. Input collected during a frame is applied before that frame's simulation steps.
-- Targets current desktop Chrome, Safari and Firefox. Phone browsers come later.
+- Targets current desktop Chrome, Safari and Firefox, and phone Safari and Chrome with touch controls.
 - Hosted on GitHub Pages from `git@github.com:PacificEngine/Claude-BlockStacker.git` at `https://pacificengine.github.io/Claude-BlockStacker/` (per the developer). A GitHub Actions workflow builds with yarn and deploys `dist/` on every push to `main`, and it can also be run manually. Pages must be set to "GitHub Actions" as its source in the repository settings. This is a manual, one-time step outside the code.
 - Trap: the site is served from the `/Claude-BlockStacker/` sub-path, not the domain root. Vite's `base` must be `/Claude-BlockStacker/` for production builds, and every asset URL must be relative to it. A root-relative path such as `/src/...` or `/favicon.svg` works under `yarn dev` but 404s on Pages. Renaming the repository changes this path.
 

@@ -326,6 +326,7 @@ class App {
   private syncTouchPads(): void {
     const playing = this.screen === 'game' && (this.status === 'countdown' || this.status === 'playing');
     document.documentElement.toggleAttribute('data-playing', playing);
+    this.pauseButton.hidden = this.status !== 'playing';
     if (!playing) this.touchPads.releaseAll();
   }
 

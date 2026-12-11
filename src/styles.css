@@ -332,6 +332,10 @@ canvas {
   display: block;
 }
 
+:root[data-touch][data-playing] .touch-pause[hidden] {
+  display: none;
+}
+
 :root[data-touch] canvas {
   touch-action: none;
 }

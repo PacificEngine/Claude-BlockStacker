@@ -74,6 +74,6 @@ const offset = (layout: Layout, dx: number, dy: number): Layout => ({
 });
 
 export function computeLayout(width: number, height: number, reserve: Reserve = NO_RESERVE): Layout {
-  if (height > width) return offset(stacked(width, Math.max(0, height - reserve.top - reserve.bottom)), 0, reserve.top);
+  if (height >= width) return offset(stacked(width, Math.max(0, height - reserve.top - reserve.bottom)), 0, reserve.top);
   return offset(sideBySide(Math.max(0, width - 2 * reserve.sides), height), reserve.sides, 0);
 }
