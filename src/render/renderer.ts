@@ -7,7 +7,7 @@ import type { PlayfieldView } from '../core/playfield';
 import { BOARD_HEIGHT, BOARD_WIDTH, HIDDEN_ROWS, PIECE_TYPES } from '../core/types';
 import type { Grid, ModeId, PieceType, Point, Rotation, VanishedCell } from '../core/types';
 import { blinkLook, burstLook } from './effects';
-import type { Effect } from './effects';
+import type { Burst } from './effects';
 import type { Layout, Rect } from './layout';
 import type { BlockStyle, Theme } from './theme';
 
@@ -90,7 +90,7 @@ const TOP_SMALL_PREVIEW_HEIGHT = 0.9;
 const FLASH_COLOR = '#ffffff';
 
 export interface EffectsFrame {
-  effects: Effect[];
+  bursts: Burst[];
   nowMs: number;
   reducedMotion: boolean;
 }
@@ -216,21 +216,20 @@ function burstArea(center: Point, side: number, scale: number, layout: Layout): 
   };
 }
 
-function drawBlinks(ctx: CanvasRenderingContext2D, frame: EffectsFrame, view: PlayfieldView, theme: Theme, layout: Layout, palette: string[]): void {
-  for (const effect of frame.effects) {
-    if (effect.kind !== 'blink' || effect.cells.length === 0) continue;
-    const look = blinkLook(frame.nowMs - effect.startedAt, frame.reducedMotion);
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, look.alpha);
-    if (view.kind === 'sand') drawBlinkGrains(ctx, effect.cells, view, layout, palette, look.flash);
-    else drawBlinkCells(ctx, effect.cells, theme, layout, palette, look.flash);
-    ctx.restore();
-  }
+function drawBlink(ctx: CanvasRenderingContext2D, state: GameState, reducedMotion: boolean, theme: Theme, layout: Layout, palette: string[]): void {
+  const clearing = state.clearing;
+  if (!clearing || clearing.cells.length === 0) return;
+  const look = blinkLook(clearing.ageMs, reducedMotion);
+  const view = state.playfield;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, look.alpha);
+  if (view.kind === 'sand') drawBlinkGrains(ctx, clearing.cells, view, layout, palette, look.flash);
+  else drawBlinkCells(ctx, clearing.cells, theme, layout, palette, look.flash);
+  ctx.restore();
 }
 
 function drawBursts(ctx: CanvasRenderingContext2D, frame: EffectsFrame, theme: Theme, layout: Layout): void {
-  for (const effect of frame.effects) {
-    if (effect.kind !== 'burst') continue;
+  for (const effect of frame.bursts) {
     const look = burstLook(frame.nowMs - effect.startedAt, frame.reducedMotion);
     const area = burstArea(effect.center, effect.side, look.scale, layout);
     if (area) theme.drawBurst(ctx, area, layout.cell, Math.max(0, look.alpha));
@@ -424,7 +423,7 @@ export function render(
   theme.drawBackdrop(ctx, width, height, state.level);
   theme.drawBoard(ctx, layout.board, layout.cell);
   drawPlayfield(ctx, state.playfield, theme, layout, palette);
-  drawBlinks(ctx, frame, state.playfield, theme, layout, palette);
+  drawBlink(ctx, state, frame.reducedMotion, theme, layout, palette);
   if (showGhost && state.ghost && state.active) drawGhost(ctx, state.ghost, state.active, theme, layout, palette);
   if (state.active) drawActive(ctx, state.active, theme, layout, palette);
   drawBursts(ctx, frame, theme, layout);

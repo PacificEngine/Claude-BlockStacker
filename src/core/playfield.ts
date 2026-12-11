@@ -31,6 +31,12 @@ export function vanishedAt(grid: Grid, cells: Point[]): VanishedCell[] {
   return vanished;
 }
 
+export function vanishEvent(grid: Grid, cells: Point[]): GameEvent {
+  const board = grid.map((row) => [...row]);
+  for (const { x, y } of cells) board[y][x] = null;
+  return { type: 'vanish', cells: vanishedAt(grid, cells), board };
+}
+
 export function rowCells(rows: number[]): Point[] {
   return [...rows].sort((a, b) => a - b).flatMap((y) => Array.from({ length: BOARD_WIDTH }, (_, x) => ({ x, y })));
 }
@@ -53,7 +59,7 @@ export class CellPlayfield implements Playfield {
     const completed = fullRows(placed);
     this.grid = removeRows(placed, completed);
     if (completed.length === 0) return null;
-    const events: GameEvent[] = [{ type: 'vanish', cells: vanishedAt(placed, rowCells(completed)) }];
+    const events: GameEvent[] = [vanishEvent(placed, rowCells(completed))];
     return { rows: completed.length, lineCredit: completed.length, bonus: 0, events };
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Game } from './game';
+import { CLEAR_MS, Game } from './game';
 import { createGrid } from './grid';
 import { modeRules } from './modes';
 import type { ModeRules } from './modes';
@@ -43,6 +43,10 @@ const stackBelowSpawn = () => {
 };
 
 const active = (game: Game) => game.state.active!;
+const cellAt = (game: Game, x: number, y: number) => {
+  const view = game.state.playfield;
+  return view.kind === 'cells' ? view.grid[y][x] : null;
+};
 const eventTypes = (game: Game) => game.drainEvents().map((e) => e.type);
 
 describe('game', () => {
@@ -194,6 +198,30 @@ describe('game', () => {
     expect(game.drainEvents()).toContainEqual({ type: 'clear', rows: 1 });
   });
 
+  it('holds the board and the next piece until the cleared row stops blinking', () => {
+    const grid = createGrid();
+    fill(grid, 21, [4, 5]);
+    grid[20][9] = { color: 0, bomb: false };
+    const game = afterCountdown(withGrid(grid));
+    tap(game, 'hardDrop');
+    play(game, CLEAR_MS - 20);
+    expect(game.state.active).toBeNull();
+    expect(cellAt(game, 9, 20)).not.toBeNull();
+    play(game, 40);
+    expect(game.state.active).not.toBeNull();
+    expect(cellAt(game, 9, 21)).not.toBeNull();
+  });
+
+  it('moves the next piece at once when a direction was held through the blink', () => {
+    const grid = createGrid();
+    fill(grid, 21, [4, 5]);
+    const game = afterCountdown(withGrid(grid));
+    tap(game, 'hardDrop');
+    press(game, 'left');
+    play(game, CLEAR_MS + 5);
+    expect(active(game).x).toBeLessThan(3);
+  });
+
   it('adds a combo bonus when the next piece clears a row too', () => {
     const grid = createGrid();
     fill(grid, 19, [3, 4, 5, 6]);
@@ -201,6 +229,7 @@ describe('game', () => {
     fill(grid, 21, [4, 5]);
     const game = afterCountdown(withGrid(grid));
     tap(game, 'hardDrop');
+    play(game, CLEAR_MS);
     tap(game, 'hardDrop');
     expect(game.state.lines).toBe(2);
     expect(game.state.score).toBe(2 * 19 + 100 + 2 * 18 + 100 + 50);

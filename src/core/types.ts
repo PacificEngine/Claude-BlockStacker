@@ -54,7 +54,7 @@ export type GameEvent =
   | { type: 'clear'; rows: number }
   | { type: 'levelUp'; level: number }
   | { type: 'bomb'; size: number; center: Point }
-  | { type: 'vanish'; cells: VanishedCell[] }
+  | { type: 'vanish'; cells: VanishedCell[]; board?: Grid }
   | { type: 'sandClear'; grains: number }
   | { type: 'colorPop'; chain: number }
   | { type: 'finished'; reason: 'topOut' | 'goal' };
